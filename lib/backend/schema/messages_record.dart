@@ -20,32 +20,44 @@ class MessagesRecord extends FirestoreRecord {
   String get content => _content ?? '';
   bool hasContent() => _content != null;
 
-  // "senderId" field.
-  String? _senderId;
-  String get senderId => _senderId ?? '';
-  bool hasSenderId() => _senderId != null;
+  // "sender_ref" field.
+  DocumentReference? _senderRef;
+  DocumentReference? get senderRef => _senderRef;
+  bool hasSenderRef() => _senderRef != null;
+
+  // "couple_ref" field.
+  DocumentReference? _coupleRef;
+  DocumentReference? get coupleRef => _coupleRef;
+  bool hasCoupleRef() => _coupleRef != null;
 
   // "timestamp" field.
-  String? _timestamp;
-  String get timestamp => _timestamp ?? '';
+  DateTime? _timestamp;
+  DateTime? get timestamp => _timestamp;
   bool hasTimestamp() => _timestamp != null;
 
-  // "mediaUrl" field.
+  // "media_url" field.
   String? _mediaUrl;
   String get mediaUrl => _mediaUrl ?? '';
   bool hasMediaUrl() => _mediaUrl != null;
 
-  // "isVoiceNote" field.
+  // "is_voice_note" field.
   bool? _isVoiceNote;
   bool get isVoiceNote => _isVoiceNote ?? false;
   bool hasIsVoiceNote() => _isVoiceNote != null;
 
+  // "is_pinned" field.
+  bool? _isPinned;
+  bool get isPinned => _isPinned ?? false;
+  bool hasIsPinned() => _isPinned != null;
+
   void _initializeFields() {
     _content = snapshotData['content'] as String?;
-    _senderId = snapshotData['senderId'] as String?;
-    _timestamp = snapshotData['timestamp'] as String?;
-    _mediaUrl = snapshotData['mediaUrl'] as String?;
-    _isVoiceNote = snapshotData['isVoiceNote'] as bool?;
+    _senderRef = snapshotData['sender_ref'] as DocumentReference?;
+    _coupleRef = snapshotData['couple_ref'] as DocumentReference?;
+    _timestamp = snapshotData['timestamp'] as DateTime?;
+    _mediaUrl = snapshotData['media_url'] as String?;
+    _isVoiceNote = snapshotData['is_voice_note'] as bool?;
+    _isPinned = snapshotData['is_pinned'] as bool?;
   }
 
   static CollectionReference get collection =>
@@ -84,18 +96,22 @@ class MessagesRecord extends FirestoreRecord {
 
 Map<String, dynamic> createMessagesRecordData({
   String? content,
-  String? senderId,
-  String? timestamp,
+  DocumentReference? senderRef,
+  DocumentReference? coupleRef,
+  DateTime? timestamp,
   String? mediaUrl,
   bool? isVoiceNote,
+  bool? isPinned,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
       'content': content,
-      'senderId': senderId,
+      'sender_ref': senderRef,
+      'couple_ref': coupleRef,
       'timestamp': timestamp,
-      'mediaUrl': mediaUrl,
-      'isVoiceNote': isVoiceNote,
+      'media_url': mediaUrl,
+      'is_voice_note': isVoiceNote,
+      'is_pinned': isPinned,
     }.withoutNulls,
   );
 
@@ -108,15 +124,24 @@ class MessagesRecordDocumentEquality implements Equality<MessagesRecord> {
   @override
   bool equals(MessagesRecord? e1, MessagesRecord? e2) {
     return e1?.content == e2?.content &&
-        e1?.senderId == e2?.senderId &&
+        e1?.senderRef == e2?.senderRef &&
+        e1?.coupleRef == e2?.coupleRef &&
         e1?.timestamp == e2?.timestamp &&
         e1?.mediaUrl == e2?.mediaUrl &&
-        e1?.isVoiceNote == e2?.isVoiceNote;
+        e1?.isVoiceNote == e2?.isVoiceNote &&
+        e1?.isPinned == e2?.isPinned;
   }
 
   @override
-  int hash(MessagesRecord? e) => const ListEquality().hash(
-      [e?.content, e?.senderId, e?.timestamp, e?.mediaUrl, e?.isVoiceNote]);
+  int hash(MessagesRecord? e) => const ListEquality().hash([
+        e?.content,
+        e?.senderRef,
+        e?.coupleRef,
+        e?.timestamp,
+        e?.mediaUrl,
+        e?.isVoiceNote,
+        e?.isPinned
+      ]);
 
   @override
   bool isValidKey(Object? o) => o is MessagesRecord;

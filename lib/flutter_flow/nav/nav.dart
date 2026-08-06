@@ -11,8 +11,6 @@ import '/index.dart';
 
 export 'package:go_router/go_router.dart';
 export 'serialization_util.dart';
-import '/pages/create_account/create_account_widget.dart';
-import '/pages/login/login_widget.dart';
 
 const kTransitionInfoKey = '__transition_info__';
 
@@ -148,6 +146,18 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: RelationshipProfileUsWidget.routeName,
           path: RelationshipProfileUsWidget.routePath,
           builder: (context, params) => const RelationshipProfileUsWidget(),
+          requireAuth: true,
+        ),
+        FFRoute(
+          name: ProfileDetailsWidget.routeName,
+          path: ProfileDetailsWidget.routePath,
+          builder: (context, params) => const ProfileDetailsWidget(),
+          requireAuth: true,
+        ),
+        FFRoute(
+          name: AboutUsWidget.routeName,
+          path: AboutUsWidget.routePath,
+          builder: (context, params) => const AboutUsWidget(),
           requireAuth: true,
         ),
         FFRoute(

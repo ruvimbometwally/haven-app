@@ -33,7 +33,7 @@ String getDailyPrompt(List<String>? primaryGoals, String partnerName,
       'What is a "small win" you and $partnerName had in communication recently?',
       'What is your "love language" during a disagreement, and how can $partnerName speak it?',
       'What is one thing you appreciate about how $partnerName handles stress?',
-      'How can you and $partnerName make more time for "us" when life gets overwhelming?',
+      'How can you and $partnerName make more time for MyLuv when life gets overwhelming?',
       'What is a boundary that has made your relationship with $partnerName stronger?',
       'What is one thing you’ve learned about $partnerName from a past misunderstanding?'
     ],

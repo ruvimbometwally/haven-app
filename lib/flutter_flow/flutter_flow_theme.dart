@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const kThemeModeKey = '__theme_mode__';
+const kThemeVariantKey = '__theme_variant__';
 
 SharedPreferences? _prefs;
 
@@ -16,7 +17,7 @@ abstract class FlutterFlowTheme {
   static ThemeMode get themeMode {
     final darkMode = _prefs?.getBool(kThemeModeKey);
     return darkMode == null
-        ? ThemeMode.system
+        ? ThemeMode.light
         : darkMode
             ? ThemeMode.dark
             : ThemeMode.light;
@@ -26,7 +27,19 @@ abstract class FlutterFlowTheme {
       ? _prefs?.remove(kThemeModeKey)
       : _prefs?.setBool(kThemeModeKey, mode == ThemeMode.dark);
 
+  static String get themeVariant =>
+      _prefs?.getString(kThemeVariantKey) ?? 'Default';
+
+  static void saveThemeVariant(String variant) =>
+      _prefs?.setString(kThemeVariantKey, variant);
+
   static FlutterFlowTheme of(BuildContext context) {
+    if (themeVariant == 'Romantic') {
+      return RomanticTheme();
+    }
+    if (themeVariant == 'Lavender') {
+      return LavenderTheme();
+    }
     return Theme.of(context).brightness == Brightness.dark
         ? DarkModeTheme()
         : LightModeTheme();
@@ -228,6 +241,124 @@ class LightModeTheme extends FlutterFlowTheme {
   late Color background80 = const Color(0xCCFAF7F2);
 }
 
+class RomanticTheme extends FlutterFlowTheme {
+  @Deprecated('Use primary instead')
+  Color get primaryColor => primary;
+  @Deprecated('Use secondary instead')
+  Color get secondaryColor => secondary;
+  @Deprecated('Use tertiary instead')
+  Color get tertiaryColor => tertiary;
+
+  late Color primary = const Color(0xFFFF8FAB);
+  late Color secondary = const Color(0xFFFB6F92);
+  late Color tertiary = const Color(0xFFFFC2D1);
+  late Color alternate = const Color(0xFFFFE5EC);
+  late Color primaryText = const Color(0xFF5C2D3F);
+  late Color secondaryText = const Color(0xFF8E5D6E);
+  late Color primaryBackground = const Color(0xFFFFF0F3);
+  late Color secondaryBackground = const Color(0xFFFFFFFF);
+  late Color accent1 = const Color(0x00000000);
+  late Color accent2 = const Color(0x00000000);
+  late Color accent3 = const Color(0xFFE5B3C3);
+  late Color accent4 = const Color(0x00000000);
+  late Color success = const Color(0xFF8DAA91);
+  late Color warning = const Color(0xFFEBCB8B);
+  late Color error = const Color(0xFFD97A5F);
+  late Color info = const Color(0xFF81A1C1);
+
+  late Color onPrimary = const Color(0xFFFFFFFF);
+  late Color primaryContainer = const Color(0x26FF8FAB);
+  late Color onPrimaryContainer = const Color(0xFF5C2D3F);
+  late Color onSecondary = const Color(0xFFFFFFFF);
+  late Color secondaryContainer = const Color(0x26FB6F92);
+  late Color onSecondaryContainer = const Color(0xFF5C2D3F);
+  late Color onAccent = const Color(0xFFFFFFFF);
+  late Color accentContainer = const Color(0x26FFE5EC);
+  late Color onAccentContainer = const Color(0xFF5C2D3F);
+  late Color onBackground = const Color(0xFF5C2D3F);
+  late Color onSurface = const Color(0xFF5C2D3F);
+  late Color surfaceVariant = const Color(0xFFFFE5EC);
+  late Color onSurfaceVariant = const Color(0xFF8E5D6E);
+  late Color onSuccess = const Color(0xFFFFFFFF);
+  late Color onWarning = const Color(0xFF000000);
+  late Color onError = const Color(0xFFFFFFFF);
+  late Color onInfo = const Color(0xFFFFFFFF);
+  late Color transparent = const Color(0x00000000);
+  late Color fullContrast = const Color(0xFF000000);
+  late Color onPrimaryContainer60 = const Color(0x995C2D3F);
+  late Color onPrimaryContainer20 = const Color(0x335C2D3F);
+  late Color background40 = const Color(0x66FFF0F3);
+  late Color onPrimaryContainer30 = const Color(0x4D5C2D3F);
+  late Color background60 = const Color(0x99FFF0F3);
+  late Color onPrimaryContainer40 = const Color(0x665C2D3F);
+  late Color fullContrast60 = const Color(0x99000000);
+  late Color secondary10 = const Color(0x1AFB6F92);
+  late Color secondary30 = const Color(0x4DFB6F92);
+  late Color primary20 = const Color(0x33FF8FAB);
+  late Color secondaryText40 = const Color(0x668E5D6E);
+  late Color background15 = const Color(0x26FFF0F3);
+  late Color background80 = const Color(0xCCFFF0F3);
+}
+
+class LavenderTheme extends FlutterFlowTheme {
+  @Deprecated('Use primary instead')
+  Color get primaryColor => primary;
+  @Deprecated('Use secondary instead')
+  Color get secondaryColor => secondary;
+  @Deprecated('Use tertiary instead')
+  Color get tertiaryColor => tertiary;
+
+  late Color primary = const Color(0xFFB79CED);
+  late Color secondary = const Color(0xFF957FEF);
+  late Color tertiary = const Color(0xFFDEC0F1);
+  late Color alternate = const Color(0xFFE5D9F2);
+  late Color primaryText = const Color(0xFF4A4E69);
+  late Color secondaryText = const Color(0xFF726E97);
+  late Color primaryBackground = const Color(0xFFF8F7FF);
+  late Color secondaryBackground = const Color(0xFFFFFFFF);
+  late Color accent1 = const Color(0x00000000);
+  late Color accent2 = const Color(0x00000000);
+  late Color accent3 = const Color(0xFFC9ADA7);
+  late Color accent4 = const Color(0x00000000);
+  late Color success = const Color(0xFF8DAA91);
+  late Color warning = const Color(0xFFEBCB8B);
+  late Color error = const Color(0xFFD97A5F);
+  late Color info = const Color(0xFF81A1C1);
+
+  late Color onPrimary = const Color(0xFFFFFFFF);
+  late Color primaryContainer = const Color(0x26B79CED);
+  late Color onPrimaryContainer = const Color(0xFF4A4E69);
+  late Color onSecondary = const Color(0xFFFFFFFF);
+  late Color secondaryContainer = const Color(0x26957FEF);
+  late Color onSecondaryContainer = const Color(0xFF4A4E69);
+  late Color onAccent = const Color(0xFFFFFFFF);
+  late Color accentContainer = const Color(0x26E5D9F2);
+  late Color onAccentContainer = const Color(0xFF4A4E69);
+  late Color onBackground = const Color(0xFF4A4E69);
+  late Color onSurface = const Color(0xFF4A4E69);
+  late Color surfaceVariant = const Color(0xFFE5D9F2);
+  late Color onSurfaceVariant = const Color(0xFF726E97);
+  late Color onSuccess = const Color(0xFFFFFFFF);
+  late Color onWarning = const Color(0xFF000000);
+  late Color onError = const Color(0xFFFFFFFF);
+  late Color onInfo = const Color(0xFFFFFFFF);
+  late Color transparent = const Color(0x00000000);
+  late Color fullContrast = const Color(0xFF000000);
+  late Color onPrimaryContainer60 = const Color(0x994A4E69);
+  late Color onPrimaryContainer20 = const Color(0x334A4E69);
+  late Color background40 = const Color(0x66F8F7FF);
+  late Color onPrimaryContainer30 = const Color(0x4D4A4E69);
+  late Color background60 = const Color(0x99F8F7FF);
+  late Color onPrimaryContainer40 = const Color(0x664A4E69);
+  late Color fullContrast60 = const Color(0x99000000);
+  late Color secondary10 = const Color(0x1A957FEF);
+  late Color secondary30 = const Color(0x4D957FEF);
+  late Color primary20 = const Color(0x33B79CED);
+  late Color secondaryText40 = const Color(0x66726E97);
+  late Color background15 = const Color(0x26F8F7FF);
+  late Color background80 = const Color(0xCCF8F7FF);
+}
+
 abstract class Typography {
   String get displayLargeFamily;
   bool get displayLargeIsCustom;
@@ -287,6 +418,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.bold,
         fontSize: 58.0,
         height: 1.1,
+        color: theme.primaryText,
       );
   String get displayMediumFamily => 'Plus Jakarta Sans';
   bool get displayMediumIsCustom => false;
@@ -294,6 +426,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.bold,
         fontSize: 46.0,
         height: 1.15,
+        color: theme.primaryText,
       );
   String get displaySmallFamily => 'Plus Jakarta Sans';
   bool get displaySmallIsCustom => false;
@@ -301,6 +434,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.bold,
         fontSize: 38.0,
         height: 1.2,
+        color: theme.primaryText,
       );
   String get headlineLargeFamily => 'Plus Jakarta Sans';
   bool get headlineLargeIsCustom => false;
@@ -308,6 +442,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.bold,
         fontSize: 32.0,
         height: 1.2,
+        color: theme.primaryText,
       );
   String get headlineMediumFamily => 'Plus Jakarta Sans';
   bool get headlineMediumIsCustom => false;
@@ -315,6 +450,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 26.0,
         height: 1.3,
+        color: theme.primaryText,
       );
   String get headlineSmallFamily => 'Plus Jakarta Sans';
   bool get headlineSmallIsCustom => false;
@@ -322,6 +458,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 24.0,
         height: 1.3,
+        color: theme.primaryText,
       );
   String get titleLargeFamily => 'Plus Jakarta Sans';
   bool get titleLargeIsCustom => false;
@@ -329,6 +466,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 21.0,
         height: 1.4,
+        color: theme.primaryText,
       );
   String get titleMediumFamily => 'Plus Jakarta Sans';
   bool get titleMediumIsCustom => false;
@@ -336,6 +474,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 17.0,
         height: 1.4,
+        color: theme.primaryText,
       );
   String get titleSmallFamily => 'Plus Jakarta Sans';
   bool get titleSmallIsCustom => false;
@@ -343,6 +482,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 14.0,
         height: 1.4,
+        color: theme.primaryText,
       );
   String get labelLargeFamily => 'Outfit';
   bool get labelLargeIsCustom => false;
@@ -350,6 +490,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 14.0,
         height: 1.3,
+        color: theme.secondaryText,
       );
   String get labelMediumFamily => 'Outfit';
   bool get labelMediumIsCustom => false;
@@ -357,6 +498,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 12.0,
         height: 1.3,
+        color: theme.secondaryText,
       );
   String get labelSmallFamily => 'Outfit';
   bool get labelSmallIsCustom => false;
@@ -364,6 +506,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.w600,
         fontSize: 10.0,
         height: 1.2,
+        color: theme.secondaryText,
       );
   String get bodyLargeFamily => 'Outfit';
   bool get bodyLargeIsCustom => false;
@@ -371,6 +514,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.normal,
         fontSize: 16.0,
         height: 1.6,
+        color: theme.primaryText,
       );
   String get bodyMediumFamily => 'Outfit';
   bool get bodyMediumIsCustom => false;
@@ -378,6 +522,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.normal,
         fontSize: 14.0,
         height: 1.6,
+        color: theme.primaryText,
       );
   String get bodySmallFamily => 'Outfit';
   bool get bodySmallIsCustom => false;
@@ -385,6 +530,7 @@ class ThemeTypography extends Typography {
         fontWeight: FontWeight.normal,
         fontSize: 12.0,
         height: 1.5,
+        color: theme.secondaryText,
       );
 }
 

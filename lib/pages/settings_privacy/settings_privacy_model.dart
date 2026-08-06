@@ -1,7 +1,6 @@
 import '/components/button/button_widget.dart';
 import '/components/settings_group/settings_group_widget.dart';
 import '/components/settings_group2/settings_group2_widget.dart';
-import '/components/settings_group3/settings_group3_widget.dart';
 import '/components/settings_group4/settings_group4_widget.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
@@ -15,8 +14,6 @@ class SettingsPrivacyModel extends FlutterFlowModel<SettingsPrivacyWidget> {
   late SettingsGroupModel settingsGroupModel;
   // Model for SettingsGroupSec.
   late SettingsGroup2Model settingsGroupSecModel;
-  // Model for SettingsGroupNot.
-  late SettingsGroup3Model settingsGroupNotModel;
   // Model for SettingsGroupAcc.
   late SettingsGroup4Model settingsGroupAccModel;
   // Model for Button.
@@ -28,7 +25,6 @@ class SettingsPrivacyModel extends FlutterFlowModel<SettingsPrivacyWidget> {
   void initState(BuildContext context) {
     settingsGroupModel = createModel(context, () => SettingsGroupModel());
     settingsGroupSecModel = createModel(context, () => SettingsGroup2Model());
-    settingsGroupNotModel = createModel(context, () => SettingsGroup3Model());
     settingsGroupAccModel = createModel(context, () => SettingsGroup4Model());
     buttonModel1 = createModel(context, () => ButtonModel());
     buttonModel2 = createModel(context, () => ButtonModel());
@@ -38,7 +34,6 @@ class SettingsPrivacyModel extends FlutterFlowModel<SettingsPrivacyWidget> {
   void dispose() {
     settingsGroupModel.dispose();
     settingsGroupSecModel.dispose();
-    settingsGroupNotModel.dispose();
     settingsGroupAccModel.dispose();
     buttonModel1.dispose();
     buttonModel2.dispose();

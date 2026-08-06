@@ -192,14 +192,15 @@ class _LoginWidgetState extends State<LoginWidget> {
                     width: 92.0,
                     height: 92.0,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: theme.secondaryBackground,
+                    decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Icons.favorite_rounded,
-                      color: theme.primary,
-                      size: 42.0,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(46.0),
+                      child: Image.network(
+                        'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/MyLuv_logo_final.png?alt=media&token=3cd7dab2-b9c6-495d-997e-247e9c0dc552',
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24.0),

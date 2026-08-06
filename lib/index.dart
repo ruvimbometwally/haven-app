@@ -21,9 +21,14 @@ export '/pages/relationship_setup/relationship_setup_widget.dart'
     show RelationshipSetupWidget;
 export '/pages/relationship_profile_us/relationship_profile_us_widget.dart'
     show RelationshipProfileUsWidget;
+export '/pages/profile_details/profile_details_widget.dart'
+    show ProfileDetailsWidget;
+export '/pages/about_us/about_us_widget.dart'
+    show AboutUsWidget;
 export '/pages/settings_privacy/settings_privacy_widget.dart'
     show SettingsPrivacyWidget;
 export '/pages/shared_calendar/shared_calendar_widget.dart'
     show SharedCalendarWidget;
+export '/pages/app_passcode/app_passcode_widget.dart';
 export '/components/side_nav/side_nav_widget.dart'
     show SideNavWidget;

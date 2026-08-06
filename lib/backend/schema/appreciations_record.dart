@@ -15,7 +15,7 @@ class AppreciationsRecord extends FirestoreRecord {
     _initializeFields();
   }
 
-  // "senderId" field.
+  // "sender_id" field.
   String? _senderId;
   String get senderId => _senderId ?? '';
   bool hasSenderId() => _senderId != null;
@@ -30,16 +30,28 @@ class AppreciationsRecord extends FirestoreRecord {
   String get category => _category ?? '';
   bool hasCategory() => _category != null;
 
-  // "toneColor" field.
+  // "tone_color" field.
   String? _toneColor;
   String get toneColor => _toneColor ?? '';
   bool hasToneColor() => _toneColor != null;
 
+  // "couple_ref" field.
+  DocumentReference? _coupleRef;
+  DocumentReference? get coupleRef => _coupleRef;
+  bool hasCoupleRef() => _coupleRef != null;
+
+  // "created_at" field.
+  DateTime? _createdAt;
+  DateTime? get createdAt => _createdAt;
+  bool hasCreatedAt() => _createdAt != null;
+
   void _initializeFields() {
-    _senderId = snapshotData['senderId'] as String?;
+    _senderId = snapshotData['sender_id'] as String?;
     _message = snapshotData['message'] as String?;
     _category = snapshotData['category'] as String?;
-    _toneColor = snapshotData['toneColor'] as String?;
+    _toneColor = snapshotData['tone_color'] as String?;
+    _coupleRef = snapshotData['couple_ref'] as DocumentReference?;
+    _createdAt = snapshotData['created_at'] as DateTime?;
   }
 
   static CollectionReference get collection =>
@@ -81,13 +93,17 @@ Map<String, dynamic> createAppreciationsRecordData({
   String? message,
   String? category,
   String? toneColor,
+  DocumentReference? coupleRef,
+  DateTime? createdAt,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
-      'senderId': senderId,
+      'sender_id': senderId,
       'message': message,
       'category': category,
-      'toneColor': toneColor,
+      'tone_color': toneColor,
+      'couple_ref': coupleRef,
+      'created_at': createdAt,
     }.withoutNulls,
   );
 
@@ -103,12 +119,20 @@ class AppreciationsRecordDocumentEquality
     return e1?.senderId == e2?.senderId &&
         e1?.message == e2?.message &&
         e1?.category == e2?.category &&
-        e1?.toneColor == e2?.toneColor;
+        e1?.toneColor == e2?.toneColor &&
+        e1?.coupleRef == e2?.coupleRef &&
+        e1?.createdAt == e2?.createdAt;
   }
 
   @override
-  int hash(AppreciationsRecord? e) => const ListEquality()
-      .hash([e?.senderId, e?.message, e?.category, e?.toneColor]);
+  int hash(AppreciationsRecord? e) => const ListEquality().hash([
+        e?.senderId,
+        e?.message,
+        e?.category,
+        e?.toneColor,
+        e?.coupleRef,
+        e?.createdAt
+      ]);
 
   @override
   bool isValidKey(Object? o) => o is AppreciationsRecord;

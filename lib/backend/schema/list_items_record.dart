@@ -30,10 +30,22 @@ class ListItemsRecord extends FirestoreRecord {
   String get listId => _listId ?? '';
   bool hasListId() => _listId != null;
 
+  // "couple_ref" field.
+  DocumentReference? _coupleRef;
+  DocumentReference? get coupleRef => _coupleRef;
+  bool hasCoupleRef() => _coupleRef != null;
+
+  // "created_at" field.
+  DateTime? _createdAt;
+  DateTime? get createdAt => _createdAt;
+  bool hasCreatedAt() => _createdAt != null;
+
   void _initializeFields() {
     _content = snapshotData['content'] as String?;
     _isChecked = snapshotData['isChecked'] as bool?;
     _listId = snapshotData['listId'] as String?;
+    _coupleRef = snapshotData['couple_ref'] as DocumentReference?;
+    _createdAt = snapshotData['created_at'] as DateTime?;
   }
 
   static CollectionReference get collection =>
@@ -74,12 +86,16 @@ Map<String, dynamic> createListItemsRecordData({
   String? content,
   bool? isChecked,
   String? listId,
+  DocumentReference? coupleRef,
+  DateTime? createdAt,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
       'content': content,
       'isChecked': isChecked,
       'listId': listId,
+      'couple_ref': coupleRef,
+      'created_at': createdAt,
     }.withoutNulls,
   );
 
@@ -93,12 +109,14 @@ class ListItemsRecordDocumentEquality implements Equality<ListItemsRecord> {
   bool equals(ListItemsRecord? e1, ListItemsRecord? e2) {
     return e1?.content == e2?.content &&
         e1?.isChecked == e2?.isChecked &&
-        e1?.listId == e2?.listId;
+        e1?.listId == e2?.listId &&
+        e1?.coupleRef == e2?.coupleRef &&
+        e1?.createdAt == e2?.createdAt;
   }
 
   @override
   int hash(ListItemsRecord? e) =>
-      const ListEquality().hash([e?.content, e?.isChecked, e?.listId]);
+      const ListEquality().hash([e?.content, e?.isChecked, e?.listId, e?.coupleRef, e?.createdAt]);
 
   @override
   bool isValidKey(Object? o) => o is ListItemsRecord;

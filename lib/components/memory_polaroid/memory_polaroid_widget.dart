@@ -13,6 +13,8 @@ class MemoryPolaroidWidget extends StatefulWidget {
     String? title,
     String? caption,
     String? date,
+    this.onDelete,
+    this.onTap,
   })  : imageDesc = imageDesc ?? '',
         title = title ?? '',
         caption = caption ?? '',
@@ -22,6 +24,8 @@ class MemoryPolaroidWidget extends StatefulWidget {
   final String title;
   final String caption;
   final String date;
+  final Future Function()? onDelete;
+  final Future Function()? onTap;
 
   @override
   State<MemoryPolaroidWidget> createState() => _MemoryPolaroidWidgetState();
@@ -52,8 +56,17 @@ class _MemoryPolaroidWidgetState extends State<MemoryPolaroidWidget> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-      child: Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),
+      child: InkWell(
+        splashColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () async {
+          if (widget.onTap != null) {
+            await widget.onTap!();
+          }
+        },
         child: Container(
           decoration: BoxDecoration(
             color: FlutterFlowTheme.of(context).secondaryBackground,
@@ -61,133 +74,162 @@ class _MemoryPolaroidWidgetState extends State<MemoryPolaroidWidget> {
             shape: BoxShape.rectangle,
           ),
           child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Container(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1.0,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4.0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4.0),
-                          shape: BoxShape.rectangle,
-                        ),
-                        child: CachedNetworkImage(
-                          fadeInDuration: const Duration(milliseconds: 0),
-                          fadeOutDuration: const Duration(milliseconds: 0),
-                          imageUrl: widget.imageDesc,
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(0.0, 0.0),
+            padding: const EdgeInsets.all(4.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Stack(
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 1.0,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4.0),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4.0),
+                            shape: BoxShape.rectangle,
+                          ),
+                          child: CachedNetworkImage(
+                            fadeInDuration: const Duration(milliseconds: 0),
+                            fadeOutDuration: const Duration(milliseconds: 0),
+                            imageUrl: widget.imageDesc,
+                            fit: BoxFit.cover,
+                            alignment: const Alignment(0.0, 0.0),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          widget.title,
-                          style: FlutterFlowTheme.of(context)
-                              .bodyMedium
-                              .override(
-                                font: GoogleFonts.outfit(
-                                  fontWeight: FontWeight.w600,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .bodyMedium
-                                      .fontStyle,
-                                ),
-                                color: FlutterFlowTheme.of(context).primaryText,
-                                fontSize: 18.0,
-                                letterSpacing: 0.0,
+                    if (widget.onDelete != null)
+                      Align(
+                        alignment: const AlignmentDirectional(1.0, -1.0),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                              0.0, 4.0, 4.0, 0.0),
+                          child: InkWell(
+                            onTap: () async {
+                              await widget.onDelete!();
+                            },
+                            child: Container(
+                              width: 24.0,
+                              height: 24.0,
+                              decoration: BoxDecoration(
+                                color: FlutterFlowTheme.of(context).error,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 14.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        style: FlutterFlowTheme.of(context).bodyMedium.override(
+                              font: GoogleFonts.outfit(
                                 fontWeight: FontWeight.w600,
                                 fontStyle: FlutterFlowTheme.of(context)
                                     .bodyMedium
                                     .fontStyle,
-                                lineHeight: 1.6,
                               ),
-                        ),
-                        Text(
-                          widget.caption,
-                          maxLines: 2,
-                          style: FlutterFlowTheme.of(context)
-                              .bodySmall
-                              .override(
-                                font: GoogleFonts.outfit(
-                                  fontWeight: FlutterFlowTheme.of(context)
-                                      .bodySmall
-                                      .fontWeight,
-                                  fontStyle: FlutterFlowTheme.of(context)
-                                      .bodySmall
-                                      .fontStyle,
-                                ),
-                                color:
-                                    FlutterFlowTheme.of(context).secondaryText,
-                                letterSpacing: 0.0,
+                              color: FlutterFlowTheme.of(context).primaryText,
+                              fontSize: 14.0,
+                              letterSpacing: 0.0,
+                              fontWeight: FontWeight.w600,
+                              fontStyle: FlutterFlowTheme.of(context)
+                                  .bodyMedium
+                                  .fontStyle,
+                              lineHeight: 1.2,
+                            ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        widget.caption,
+                        maxLines: 1,
+                        style: FlutterFlowTheme.of(context).bodySmall.override(
+                              font: GoogleFonts.outfit(
                                 fontWeight: FlutterFlowTheme.of(context)
                                     .bodySmall
                                     .fontWeight,
                                 fontStyle: FlutterFlowTheme.of(context)
                                     .bodySmall
                                     .fontStyle,
-                                lineHeight: 1.5,
                               ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              flex: 1,
-                              child: Text(
-                                widget.date,
-                                maxLines: 1,
-                                style: FlutterFlowTheme.of(context)
-                                    .labelSmall
-                                    .override(
-                                      font: GoogleFonts.outfit(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .labelSmall
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .labelSmall
-                                            .fontStyle,
-                                      ),
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondaryText,
-                                      letterSpacing: 0.0,
+                              color: FlutterFlowTheme.of(context).secondaryText,
+                              fontSize: 12.0,
+                              letterSpacing: 0.0,
+                              fontWeight: FlutterFlowTheme.of(context)
+                                  .bodySmall
+                                  .fontWeight,
+                              fontStyle: FlutterFlowTheme.of(context)
+                                  .bodySmall
+                                  .fontStyle,
+                              lineHeight: 1.2,
+                            ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.max,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            flex: 1,
+                            child: Text(
+                              widget.date,
+                              maxLines: 1,
+                              style: FlutterFlowTheme.of(context)
+                                  .labelSmall
+                                  .override(
+                                    font: GoogleFonts.outfit(
                                       fontWeight: FlutterFlowTheme.of(context)
                                           .labelSmall
                                           .fontWeight,
                                       fontStyle: FlutterFlowTheme.of(context)
                                           .labelSmall
                                           .fontStyle,
-                                      lineHeight: 1.2,
                                     ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                    color: FlutterFlowTheme.of(context)
+                                        .secondaryText,
+                                    fontSize: 10.0,
+                                    letterSpacing: 0.0,
+                                    fontWeight: FlutterFlowTheme.of(context)
+                                        .labelSmall
+                                        .fontWeight,
+                                    fontStyle: FlutterFlowTheme.of(context)
+                                        .labelSmall
+                                        .fontStyle,
+                                    lineHeight: 1.2,
+                                  ),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            Icon(
-                              Icons.favorite_rounded,
-                              color: FlutterFlowTheme.of(context).primary,
-                              size: 16.0,
-                            ),
-                          ],
-                        ),
-                      ].divide(const SizedBox(height: 4.0)),
-                    ),
+                          ),
+                          Icon(
+                            Icons.favorite_rounded,
+                            color: FlutterFlowTheme.of(context).primary,
+                            size: 12.0,
+                          ),
+                        ],
+                      ),
+                    ].divide(const SizedBox(height: 2.0)),
                   ),
-                ].divide(const SizedBox(height: 8.0)),
-              ),
+                ),
+              ].divide(const SizedBox(height: 2.0)),
             ),
           ),
         ),

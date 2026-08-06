@@ -57,10 +57,7 @@ class _BottomNav4WidgetState extends State<BottomNav4Widget> {
               updateCallback: () => safeSetState(() {}),
               child: const NavItemWidget(
                 label: 'Home',
-                icon: Icon(
-                  Icons.home_rounded,
-                  size: 24.0,
-                ),
+                icon: Icon(Icons.home_rounded),
                 target: 'HomeDashboard',
                 selected: false,
               ),
@@ -70,10 +67,7 @@ class _BottomNav4WidgetState extends State<BottomNav4Widget> {
               updateCallback: () => safeSetState(() {}),
               child: const NavItemWidget(
                 label: 'Chat',
-                icon: Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 24.0,
-                ),
+                icon: Icon(Icons.chat_bubble_outline_rounded),
                 target: 'Conversations',
                 selected: false,
               ),
@@ -83,10 +77,7 @@ class _BottomNav4WidgetState extends State<BottomNav4Widget> {
               updateCallback: () => safeSetState(() {}),
               child: const NavItemWidget(
                 label: 'Calendar',
-                icon: Icon(
-                  Icons.calendar_today_rounded,
-                  size: 24.0,
-                ),
+                icon: Icon(Icons.calendar_today_rounded),
                 target: 'SharedCalendar',
                 selected: false,
               ),
@@ -96,10 +87,7 @@ class _BottomNav4WidgetState extends State<BottomNav4Widget> {
               updateCallback: () => safeSetState(() {}),
               child: const NavItemWidget(
                 label: 'Memories',
-                icon: Icon(
-                  Icons.auto_stories_rounded,
-                  size: 24.0,
-                ),
+                icon: Icon(Icons.auto_stories_rounded),
                 target: 'MemoriesScrapbook',
                 selected: true,
               ),
@@ -108,11 +96,8 @@ class _BottomNav4WidgetState extends State<BottomNav4Widget> {
               model: _model.navItemModel5,
               updateCallback: () => safeSetState(() {}),
               child: const NavItemWidget(
-                label: 'Us',
-                icon: Icon(
-                  Icons.favorite_border_rounded,
-                  size: 24.0,
-                ),
+                label: 'MyLuv',
+                icon: Icon(Icons.favorite_border_rounded),
                 target: 'RelationshipProfileUs',
                 selected: false,
               ),

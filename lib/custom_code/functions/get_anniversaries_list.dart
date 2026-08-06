@@ -46,12 +46,18 @@ List<Map<String, dynamic>> getAnniversariesList(
     int annivCount = years;
     
     // If it's the very first year (diff < 1 year since start), it's the "1st Anniversary" coming up
-    if (annivCount <= 0) annivCount = 1;
+    if (annivCount <= 0) {
+      annivCount = 1;
+    }
 
     String suffix = 'th';
-    if (annivCount % 10 == 1 && annivCount % 100 != 11) suffix = 'st';
-    else if (annivCount % 10 == 2 && annivCount % 100 != 12) suffix = 'nd';
-    else if (annivCount % 10 == 3 && annivCount % 100 != 13) suffix = 'rd';
+    if (annivCount % 10 == 1 && annivCount % 100 != 11) {
+      suffix = 'st';
+    } else if (annivCount % 10 == 2 && annivCount % 100 != 12) {
+      suffix = 'nd';
+    } else if (annivCount % 10 == 3 && annivCount % 100 != 13) {
+      suffix = 'rd';
+    }
 
     results.add({
       'label': '$annivCount$suffix $label Anniversary',

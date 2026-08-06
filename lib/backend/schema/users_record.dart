@@ -81,6 +81,21 @@ class UsersRecord extends FirestoreRecord {
   DocumentReference? get coupleRef => _coupleRef;
   bool hasCoupleRef() => _coupleRef != null;
 
+  // "partner_nickname" field.
+  String? _partnerNickname;
+  String get partnerNickname => _partnerNickname ?? '';
+  bool hasPartnerNickname() => _partnerNickname != null;
+
+  // "partner_photo_url" field.
+  String? _partnerPhotoUrl;
+  String get partnerPhotoUrl => _partnerPhotoUrl ?? '';
+  bool hasPartnerPhotoUrl() => _partnerPhotoUrl != null;
+
+  // "fcm_token" field.
+  String? _fcmToken;
+  String get fcmToken => _fcmToken ?? '';
+  bool hasFcmToken() => _fcmToken != null;
+
   void _initializeFields() {
     _email = snapshotData['email'] as String?;
     _displayName = snapshotData['display_name'] as String?;
@@ -95,6 +110,9 @@ class UsersRecord extends FirestoreRecord {
     _partnerId = snapshotData['partnerId'] as String?;
     _inviteCode = snapshotData['invite_code'] as String?;
     _coupleRef = snapshotData['couple_ref'] as DocumentReference?;
+    _partnerNickname = snapshotData['partner_nickname'] as String?;
+    _partnerPhotoUrl = snapshotData['partner_photo_url'] as String?;
+    _fcmToken = snapshotData['fcm_token'] as String?;
   }
 
   static CollectionReference get collection =>
@@ -143,6 +161,9 @@ Map<String, dynamic> createUsersRecordData({
   String? partnerId,
   String? inviteCode,
   DocumentReference? coupleRef,
+  String? partnerNickname,
+  String? partnerPhotoUrl,
+  String? fcmToken,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
@@ -158,6 +179,9 @@ Map<String, dynamic> createUsersRecordData({
       'partnerId': partnerId,
       'invite_code': inviteCode,
       'couple_ref': coupleRef,
+      'partner_nickname': partnerNickname,
+      'partner_photo_url': partnerPhotoUrl,
+      'fcm_token': fcmToken,
     }.withoutNulls,
   );
 
@@ -182,7 +206,10 @@ class UsersRecordDocumentEquality implements Equality<UsersRecord> {
         listEquality.equals(e1?.loveLanguages, e2?.loveLanguages) &&
         e1?.partnerId == e2?.partnerId &&
         e1?.inviteCode == e2?.inviteCode &&
-        e1?.coupleRef == e2?.coupleRef;
+        e1?.coupleRef == e2?.coupleRef &&
+        e1?.partnerNickname == e2?.partnerNickname &&
+        e1?.partnerPhotoUrl == e2?.partnerPhotoUrl &&
+        e1?.fcmToken == e2?.fcmToken;
   }
 
   @override
@@ -199,7 +226,10 @@ class UsersRecordDocumentEquality implements Equality<UsersRecord> {
         e?.loveLanguages,
         e?.partnerId,
         e?.inviteCode,
-        e?.coupleRef
+        e?.coupleRef,
+        e?.partnerNickname,
+        e?.partnerPhotoUrl,
+        e?.fcmToken
       ]);
 
   @override

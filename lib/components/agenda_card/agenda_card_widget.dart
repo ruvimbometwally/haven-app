@@ -13,6 +13,7 @@ class AgendaCardWidget extends StatefulWidget {
     String? title,
     String? time,
     String? category,
+    this.onDelete,
   })  : tone = tone ?? const Color(0x00000000),
         title = title ?? '',
         time = time ?? '',
@@ -23,6 +24,7 @@ class AgendaCardWidget extends StatefulWidget {
   final String title;
   final String time;
   final String category;
+  final Future Function()? onDelete;
 
   @override
   State<AgendaCardWidget> createState() => _AgendaCardWidgetState();
@@ -166,6 +168,17 @@ class _AgendaCardWidgetState extends State<AgendaCardWidget> {
                   ].divide(const SizedBox(height: 4.0)),
                 ),
               ),
+              if (widget.onDelete != null)
+                IconButton(
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: FlutterFlowTheme.of(context).error,
+                    size: 20.0,
+                  ),
+                  onPressed: () async {
+                    await widget.onDelete!();
+                  },
+                ),
             ].divide(const SizedBox(width: 16.0)),
           ),
         ),

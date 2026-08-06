@@ -8,5 +8,5 @@ List<MemoriesRecord> filteredMemories(
   final all = memories;
   final f = activeMemoryFilter;
   if (f == "All") return all;
-  return all.where((m) => m.albumId == f).toList();
+  return all.where((m) => m.category == f).toList();
 }

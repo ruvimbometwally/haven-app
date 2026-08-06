@@ -48,12 +48,12 @@ class _VoiceNoteWidgetState extends State<VoiceNoteWidget> {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.max,
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          width: 220.0,
+          width: MediaQuery.sizeOf(context).width * 0.65,
           decoration: BoxDecoration(
             color: valueOrDefault<Color>(
               valueOrDefault<bool>(

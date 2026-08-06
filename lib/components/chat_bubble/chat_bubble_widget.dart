@@ -17,8 +17,7 @@ class ChatBubbleWidget extends StatefulWidget {
   })  : isMe = isMe ?? false,
         hasMedia = hasMedia ?? false,
         mediaDesc = mediaDesc ?? 'https://dimg.dreamflow.cloud/v1/image/',
-        content = content ??
-            'Thinking about our dinner on Friday. Should we try that new Italian place?',
+        content = content ?? '',
         time = time ?? '11:02 AM';
 
   final bool isMe;
@@ -58,11 +57,12 @@ class _ChatBubbleWidgetState extends State<ChatBubbleWidget> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment:
+          widget.isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
         Container(
-          constraints: const BoxConstraints(
-            maxWidth: 300.0,
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.75,
           ),
           decoration: BoxDecoration(
             color: valueOrDefault<Color>(
@@ -126,7 +126,7 @@ class _ChatBubbleWidgetState extends State<ChatBubbleWidget> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14.0),
                   child: Container(
-                    width: 288.0,
+                    width: double.infinity,
                     height: 200.0,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14.0),
@@ -144,35 +144,34 @@ class _ChatBubbleWidgetState extends State<ChatBubbleWidget> {
                     ),
                   ),
                 ),
-              Text(
-                valueOrDefault<String>(
+              if (widget.content.isNotEmpty)
+                Text(
                   widget.content,
-                  'Thinking about our dinner on Friday. Should we try that new Italian place?',
-                ),
-                style: FlutterFlowTheme.of(context).bodyMedium.override(
-                      font: GoogleFonts.outfit(
+                  style: FlutterFlowTheme.of(context).bodyMedium.override(
+                        font: GoogleFonts.outfit(
+                          fontWeight: FlutterFlowTheme.of(context)
+                              .bodyMedium
+                              .fontWeight,
+                          fontStyle:
+                              FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+                        ),
+                        color: valueOrDefault<Color>(
+                          valueOrDefault<bool>(
+                            widget.isMe,
+                            false,
+                          )
+                              ? FlutterFlowTheme.of(context).primaryBackground
+                              : FlutterFlowTheme.of(context).onPrimaryContainer,
+                          FlutterFlowTheme.of(context).onPrimaryContainer,
+                        ),
+                        letterSpacing: 0.0,
                         fontWeight:
                             FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                         fontStyle:
                             FlutterFlowTheme.of(context).bodyMedium.fontStyle,
+                        lineHeight: 1.6,
                       ),
-                      color: valueOrDefault<Color>(
-                        valueOrDefault<bool>(
-                          widget.isMe,
-                          false,
-                        )
-                            ? FlutterFlowTheme.of(context).primaryBackground
-                            : FlutterFlowTheme.of(context).onPrimaryContainer,
-                        FlutterFlowTheme.of(context).onPrimaryContainer,
-                      ),
-                      letterSpacing: 0.0,
-                      fontWeight:
-                          FlutterFlowTheme.of(context).bodyMedium.fontWeight,
-                      fontStyle:
-                          FlutterFlowTheme.of(context).bodyMedium.fontStyle,
-                      lineHeight: 1.6,
-                    ),
-              ),
+                ),
             ].divide(const SizedBox(height: 8.0)),
           ),
         ),

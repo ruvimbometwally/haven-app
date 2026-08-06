@@ -20,32 +20,38 @@ class JournalEntriesRecord extends FirestoreRecord {
   String get title => _title ?? '';
   bool hasTitle() => _title != null;
 
-  // "date" field.
-  String? _date;
-  String get date => _date ?? '';
-  bool hasDate() => _date != null;
-
   // "content" field.
   String? _content;
   String get content => _content ?? '';
   bool hasContent() => _content != null;
 
-  // "moodIcon" field.
+  // "mood_icon" field.
   String? _moodIcon;
   String get moodIcon => _moodIcon ?? '';
   bool hasMoodIcon() => _moodIcon != null;
 
-  // "authorId" field.
+  // "author_id" field.
   String? _authorId;
   String get authorId => _authorId ?? '';
   bool hasAuthorId() => _authorId != null;
 
+  // "couple_ref" field.
+  DocumentReference? _coupleRef;
+  DocumentReference? get coupleRef => _coupleRef;
+  bool hasCoupleRef() => _coupleRef != null;
+
+  // "created_at" field.
+  DateTime? _createdAt;
+  DateTime? get createdAt => _createdAt;
+  bool hasCreatedAt() => _createdAt != null;
+
   void _initializeFields() {
     _title = snapshotData['title'] as String?;
-    _date = snapshotData['date'] as String?;
     _content = snapshotData['content'] as String?;
-    _moodIcon = snapshotData['moodIcon'] as String?;
-    _authorId = snapshotData['authorId'] as String?;
+    _moodIcon = snapshotData['mood_icon'] as String?;
+    _authorId = snapshotData['author_id'] as String?;
+    _coupleRef = snapshotData['couple_ref'] as DocumentReference?;
+    _createdAt = snapshotData['created_at'] as DateTime?;
   }
 
   static CollectionReference get collection =>
@@ -84,18 +90,20 @@ class JournalEntriesRecord extends FirestoreRecord {
 
 Map<String, dynamic> createJournalEntriesRecordData({
   String? title,
-  String? date,
   String? content,
   String? moodIcon,
   String? authorId,
+  DocumentReference? coupleRef,
+  DateTime? createdAt,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
       'title': title,
-      'date': date,
       'content': content,
-      'moodIcon': moodIcon,
-      'authorId': authorId,
+      'mood_icon': moodIcon,
+      'author_id': authorId,
+      'couple_ref': coupleRef,
+      'created_at': createdAt,
     }.withoutNulls,
   );
 
@@ -109,15 +117,22 @@ class JournalEntriesRecordDocumentEquality
   @override
   bool equals(JournalEntriesRecord? e1, JournalEntriesRecord? e2) {
     return e1?.title == e2?.title &&
-        e1?.date == e2?.date &&
         e1?.content == e2?.content &&
         e1?.moodIcon == e2?.moodIcon &&
-        e1?.authorId == e2?.authorId;
+        e1?.authorId == e2?.authorId &&
+        e1?.coupleRef == e2?.coupleRef &&
+        e1?.createdAt == e2?.createdAt;
   }
 
   @override
-  int hash(JournalEntriesRecord? e) => const ListEquality()
-      .hash([e?.title, e?.date, e?.content, e?.moodIcon, e?.authorId]);
+  int hash(JournalEntriesRecord? e) => const ListEquality().hash([
+        e?.title,
+        e?.content,
+        e?.moodIcon,
+        e?.authorId,
+        e?.coupleRef,
+        e?.createdAt
+      ]);
 
   @override
   bool isValidKey(Object? o) => o is JournalEntriesRecord;

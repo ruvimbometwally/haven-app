@@ -1,4 +1,5 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/auth/firebase_auth/notification_manager.dart';
 import '/backend/backend.dart';
 import '/components/bottom_nav3/bottom_nav3_widget.dart';
 import '/components/button/button_widget.dart';
@@ -30,8 +31,8 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  Future<void> _showAnswerDialog(
-      String prompt, String partnerName, DocumentReference? coupleRef) async {
+  Future<void> _showAnswerDialog(String prompt, String partnerName,
+      DocumentReference? coupleRef, String partnerId) async {
     if (coupleRef == null) return;
 
     final controller = TextEditingController();
@@ -76,10 +77,16 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
         answer: response.trim(),
         createdAt: getCurrentTimestamp,
       ));
+
+      /*
+      if (partnerId.isNotEmpty) {
+        await luvNotifications.notifyPromptAnswer(partnerId, prompt);
+      }
+      */
     }
   }
 
-  Future<void> _showMoodPicker() async {
+  Future<void> _showMoodPicker(String partnerId) async {
     final moods = [
       {'label': 'Happy', 'emoji': '😊'},
       {'label': 'Sad', 'emoji': '😔'},
@@ -155,9 +162,406 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
     );
 
     if (selectedMood != null) {
-      await currentUserReference!
-          .update({'mood': '${selectedMood['emoji']} ${selectedMood['label']}'});
+      final moodString = '${selectedMood['emoji']} ${selectedMood['label']}';
+      await currentUserReference!.update({'mood': moodString});
+
+      /*
+      if (partnerId.isNotEmpty) {
+        await luvNotifications.notifyMoodUpdate(partnerId, moodString);
+      }
+      */
     }
+  }
+
+  void _validatePremiumFeatures(bool isPremium) {
+    if (!isPremium) {
+      if (FlutterFlowTheme.themeVariant != 'Default' ||
+          FFAppState().isPasscodeEnabled) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (FlutterFlowTheme.themeVariant != 'Default') {
+            setThemeVariantSetting(context, 'Default', mode: ThemeMode.light);
+          }
+          if (FFAppState().isPasscodeEnabled) {
+            FFAppState().update(() {
+              FFAppState().isPasscodeEnabled = false;
+            });
+          }
+        });
+      }
+    }
+  }
+
+  Map<String, dynamic>? _getNextOccurrence(
+      List<EventsRecord> events, CouplesRecord? coupleData) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    List<Map<String, dynamic>> instances = [];
+
+    // 1. Process Firestore Events
+    for (var event in events) {
+      if (event.startTime == null) continue;
+
+      // Check if it's a one-time event in the future
+      if (event.repeatMode == 'None') {
+        if (event.startTime!.isAfter(now)) {
+          instances.add({
+            'title': event.title,
+            'startTime': event.startTime,
+            'isAllDay': event.isAllDay,
+          });
+        }
+        continue;
+      }
+
+      // Process Recurring Events
+      // Look forward up to 1 year
+      for (int i = 0; i <= 365; i++) {
+        final date = today.add(Duration(days: i));
+
+        // Skip if before event start
+        if (date.isBefore(DateTime(event.startTime!.year,
+            event.startTime!.month, event.startTime!.day))) {
+          continue;
+        }
+
+        // Check Repeat Until
+        if (event.repeatUntil != null &&
+            date.isAfter(DateTime(event.repeatUntil!.year,
+                event.repeatUntil!.month, event.repeatUntil!.day, 23, 59))) {
+          break;
+        }
+
+        // Check Exceptions
+        if (event.exceptions.any((e) =>
+            e.year == date.year && e.month == date.month && e.day == date.day)) {
+          continue;
+        }
+
+        bool match = false;
+        switch (event.repeatMode) {
+          case 'Daily':
+            match = true;
+            break;
+          case 'Weekly':
+            match = event.startTime!.weekday == date.weekday;
+            break;
+          case 'Monthly':
+            match = event.startTime!.day == date.day;
+            break;
+          case 'Yearly':
+            match = event.startTime!.month == date.month &&
+                event.startTime!.day == date.day;
+            break;
+        }
+
+        if (match) {
+          final instanceTime = DateTime(
+            date.year,
+            date.month,
+            date.day,
+            event.startTime!.hour,
+            event.startTime!.minute,
+          );
+
+          if (instanceTime.isAfter(now)) {
+            instances.add({
+              'title': event.title,
+              'startTime': instanceTime,
+              'isAllDay': event.isAllDay,
+            });
+            break; // Found the next occurrence for THIS event
+          }
+        }
+      }
+    }
+
+    // 2. Process Anniversaries
+    if (coupleData != null) {
+      // Relationship Anniversary
+      if (coupleData.relationshipStartDate != null) {
+        final start = coupleData.relationshipStartDate!;
+        DateTime nextAnniv = DateTime(now.year, start.month, start.day);
+        if (nextAnniv.isBefore(now)) {
+          nextAnniv = DateTime(now.year + 1, start.month, start.day);
+        }
+        instances.add({
+          'title': 'Our Anniversary ❤️',
+          'startTime': nextAnniv,
+          'isAllDay': true,
+        });
+      }
+
+      // Important Dates
+      for (var dateEntry in coupleData.importantDates) {
+        if (dateEntry is Map<String, dynamic>) {
+          final label = dateEntry['label'] ?? 'Special Day';
+          DateTime? d;
+          if (dateEntry['date'] is DateTime) {
+            d = dateEntry['date'];
+          } else if (dateEntry['date'] is Timestamp) {
+            d = (dateEntry['date'] as Timestamp).toDate();
+          }
+
+          if (d != null) {
+            DateTime nextDate = DateTime(now.year, d.month, d.day);
+            if (nextDate.isBefore(now)) {
+              nextDate = DateTime(now.year + 1, d.month, d.day);
+            }
+            instances.add({
+              'title': '$label ❤️',
+              'startTime': nextDate,
+              'isAllDay': true,
+            });
+          }
+        }
+      }
+    }
+
+    if (instances.isEmpty) return null;
+
+    // Sort and return the earliest
+    instances.sort((a, b) =>
+        (a['startTime'] as DateTime).compareTo(b['startTime'] as DateTime));
+    return instances.first;
+  }
+
+  Future<void> _showListDetails(
+      String listId, DocumentReference? coupleRef) async {
+    if (coupleRef == null) return;
+
+    final itemsStream = queryListItemsRecord(
+      queryBuilder: (q) => q
+          .where('couple_ref', isEqualTo: coupleRef)
+          .where('listId', isEqualTo: listId)
+          .orderBy('created_at', descending: true),
+    );
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Container(
+          height: MediaQuery.sizeOf(context).height * 0.7,
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    listId,
+                    style: FlutterFlowTheme.of(context).headlineSmall,
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.delete_sweep_rounded,
+                          color: FlutterFlowTheme.of(context).error,
+                        ),
+                        onPressed: () async {
+                          final snapshot = await ListItemsRecord.collection
+                              .where('couple_ref', isEqualTo: coupleRef)
+                              .where('listId', isEqualTo: listId)
+                              .get();
+                          final items = snapshot.docs;
+                          final checkedItems = items
+                              .where((d) =>
+                                  (d.data() as Map<String, dynamic>)[
+                                      'isChecked'] ==
+                                  true)
+                              .toList();
+
+                          if (checkedItems.isNotEmpty) {
+                            if (!context.mounted) return;
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Delete Selected'),
+                                content: Text(
+                                    'Delete ${checkedItems.length} selected items in "$listId"?'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, true),
+                                    child: Text(
+                                      'Delete Selected',
+                                      style: TextStyle(
+                                          color: FlutterFlowTheme.of(context)
+                                              .error),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm == true) {
+                              for (var doc in checkedItems) {
+                                await doc.reference.delete();
+                              }
+                            }
+                            return;
+                          }
+
+                          if (!context.mounted) return;
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Clear List'),
+                              content: Text('Delete all items in "$listId"?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  child: Text(
+                                    'Clear All',
+                                    style: TextStyle(
+                                        color:
+                                            FlutterFlowTheme.of(context).error),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            for (var doc in items) {
+                              await doc.reference.delete();
+                            }
+                          }
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const Divider(),
+              Expanded(
+                child: StreamBuilder<List<ListItemsRecord>>(
+                  stream: itemsStream,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'Error loading items: ${snapshot.error}',
+                          style: FlutterFlowTheme.of(context).bodyMedium,
+                        ),
+                      );
+                    }
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final items = snapshot.data ?? [];
+                    if (items.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'No items yet. Add something below!',
+                          style: FlutterFlowTheme.of(context).bodyMedium,
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        return CheckboxListTile(
+                          value: item.isChecked,
+                          title: Text(
+                            item.content,
+                            style: TextStyle(
+                              decoration: item.isChecked
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                          onChanged: (val) async {
+                            await item.reference.update({'isChecked': val});
+                          },
+                          secondary: IconButton(
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              color: FlutterFlowTheme.of(context).error,
+                              size: 20.0,
+                            ),
+                            onPressed: () async {
+                              await item.reference.delete();
+                            },
+                          ),
+                          controlAffinity: ListTileControlAffinity.leading,
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).viewInsets.bottom),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _model.textController,
+                        decoration: const InputDecoration(
+                          hintText: 'Add new item...',
+                        ),
+                        onSubmitted: (val) async {
+                          if (val.trim().isNotEmpty) {
+                            await ListItemsRecord.collection
+                                .add(createListItemsRecordData(
+                              content: val.trim(),
+                              isChecked: false,
+                              listId: listId,
+                              coupleRef: coupleRef,
+                              createdAt: getCurrentTimestamp,
+                            ));
+                            _model.textController?.clear();
+                          }
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle),
+                      onPressed: () async {
+                        final val = _model.textController?.text ?? '';
+                        if (val.trim().isNotEmpty) {
+                          await ListItemsRecord.collection
+                                .add(createListItemsRecordData(
+                              content: val.trim(),
+                              isChecked: false,
+                              listId: listId,
+                              coupleRef: coupleRef,
+                              createdAt: getCurrentTimestamp,
+                            ));
+                            _model.textController?.clear();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -210,6 +614,7 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
                     : const Stream.empty(),
                 builder: (context, coupleSnapshot) {
                   final coupleData = coupleSnapshot.data;
+                  _validatePremiumFeatures(coupleData?.isPremium ?? false);
 
                   return StreamBuilder<UsersRecord>(
                     stream: partnerId.isNotEmpty
@@ -235,7 +640,7 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
                                 queryBuilder: (q) => q.where('couple_ref',
                                     isEqualTo: coupleRef),
                               )
-                            : const Stream.empty(),
+                            : Stream.value([]),
                         builder: (context, responsesSnapshot) {
                           final allResponses = responsesSnapshot.data ?? [];
                           final responses = allResponses.where((r) {
@@ -256,1057 +661,582 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
                               mainAxisAlignment: MainAxisAlignment.start,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                            SizedBox(
-                              height: 420.0,
-                              child: Stack(
-                                alignment:
-                                    const AlignmentDirectional(-1.0, -1.0),
-                                children: [
-                                  CachedNetworkImage(
-                                    fadeInDuration:
-                                        const Duration(milliseconds: 0),
-                                    fadeOutDuration:
-                                        const Duration(milliseconds: 0),
-                                    imageUrl: partnerData?.photoUrl != null &&
-                                            partnerData!.photoUrl.isNotEmpty
-                                        ? partnerData.photoUrl
-                                        : 'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/dashboard_placeholder.png?alt=media&token=49e0d9e2-f37f-4375-9d13-cd85293233c7',
-                                    height: 420.0,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    alignment: const Alignment(0.0, 0.0),
-                                  ),
-                                  Align(
-                                    alignment: Alignment.topLeft,
-                                    child: SafeArea(
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(16.0),
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.8),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: IconButton(
-                                            icon: Icon(
-                                              Icons.menu_rounded,
-                                              color:
-                                                  FlutterFlowTheme.of(context)
-                                                      .primaryText,
-                                            ),
-                                            onPressed: () {
-                                              scaffoldKey.currentState!
-                                                  .openDrawer();
-                                            },
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Align(
+                                SizedBox(
+                                  height: 420.0,
+                                  child: Stack(
                                     alignment:
-                                        const AlignmentDirectional(0.0, 1.0),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: [
-                                            FlutterFlowTheme.of(context)
-                                                .fullContrast60,
-                                            Colors.transparent
-                                          ],
-                                          stops: const [0.0, 0.4],
-                                          begin: const AlignmentDirectional(
-                                              0.0, 1.0),
-                                          end:
-                                              const AlignmentDirectional(0, -1.0),
-                                        ),
-                                        shape: BoxShape.rectangle,
+                                        const AlignmentDirectional(-1.0, -1.0),
+                                    children: [
+                                      CachedNetworkImage(
+                                        fadeInDuration:
+                                            const Duration(milliseconds: 0),
+                                        fadeOutDuration:
+                                            const Duration(milliseconds: 0),
+                                        imageUrl: coupleData?.photoUrl != null &&
+                                                coupleData!.photoUrl.isNotEmpty
+                                            ? coupleData.photoUrl
+                                            : 'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/dashboard_placeholder.png?alt=media&token=49e0d9e2-f37f-4375-9d13-cd85293233c7',
+                                        height: 420.0,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        alignment: const Alignment(0.0, 0.0),
                                       ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(24.0),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.start,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              mainAxisSize: MainAxisSize.max,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.spaceBetween,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.end,
-                                              children: [
-                                                Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      'Together for ${functions.relationshipDurationLabel(coupleData?.relationshipStartDate)}',
-                                                      style: FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleMedium
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .plusJakartaSans(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w500,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                            ),
-                                                            color: FlutterFlowTheme.of(
-                                                                    context)
-                                                                .onPrimary,
-                                                            letterSpacing: 0.0,
-                                                            fontWeight:
-                                                                FontWeight.w500,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                            lineHeight: 1.4,
-                                                          ),
-                                                    ),
-                                                    Text(
-                                                      '${currentUserDisplayName.split(' ').first} & ${partnerName.split(' ').first}',
-                                                      style: FlutterFlowTheme.of(
-                                                              context)
-                                                          .headlineLarge
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .plusJakartaSans(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .headlineLarge
-                                                                      .fontStyle,
-                                                            ),
-                                                            color: FlutterFlowTheme.of(
-                                                                    context)
-                                                                .onPrimary,
-                                                            letterSpacing: 0.0,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .headlineLarge
-                                                                    .fontStyle,
-                                                            lineHeight: 1.2,
-                                                          ),
-                                                    ),
-                                                  ].divide(const SizedBox(
-                                                      height: 4.0)),
-                                                ),
-                                                if (coupleData
-                                                        ?.relationshipDuration !=
-                                                    null)
-                                                  Container(
-                                                    decoration: BoxDecoration(
-                                                      color: () {
-                                                        final d = coupleData!
-                                                            .relationshipDuration;
-                                                        if (d == '< 6 mos') {
-                                                          return const Color(
-                                                              0xFF39D2C0);
-                                                        }
-                                                        if (d == '1-3 yrs') {
-                                                          return const Color(
-                                                              0xFF4B39EF);
-                                                        }
-                                                        if (d == '3-5 yrs') {
-                                                          return const Color(
-                                                              0xFFEE8B60);
-                                                        }
-                                                        return const Color(
-                                                            0xFFFFD700);
-                                                      }(),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              12.0),
-                                                    ),
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 12.0,
-                                                        vertical: 6.0),
-                                                    child: Text(
-                                                      coupleData!
-                                                          .relationshipDuration,
-                                                      style: FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodySmall
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .outfit(),
-                                                            color: Colors.white,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                          ),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ].divide(const SizedBox(height: 4.0)),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(24.0),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondaryBackground,
-                                      borderRadius: BorderRadius.circular(24.0),
-                                      shape: BoxShape.rectangle,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24.0),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.start,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.start,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              const Icon(
-                                                Icons.auto_awesome_rounded,
-                                                size: 20.0,
+                                      Align(
+                                        alignment: Alignment.topLeft,
+                                        child: SafeArea(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(16.0),
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.8),
+                                                shape: BoxShape.circle,
                                               ),
-                                              Text(
-                                                'Today\'s Prompt',
-                                                style: FlutterFlowTheme.of(
-                                                        context)
-                                                    .labelMedium
-                                                    .override(
-                                                      font: GoogleFonts.outfit(
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .labelMedium
-                                                                .fontStyle,
-                                                      ),
-                                                      letterSpacing: 0.0,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelMedium
-                                                              .fontStyle,
-                                                      lineHeight: 1.3,
-                                                    ),
-                                              ),
-                                            ].divide(const SizedBox(width: 8.0)),
-                                          ),
-                                          Text(
-                                            dailyPrompt.replaceAll(
-                                                'your partner', partnerName),
-                                            style: FlutterFlowTheme.of(context)
-                                                .titleMedium
-                                                .override(
-                                                  font: GoogleFonts
-                                                      .plusJakartaSans(
-                                                    fontWeight:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleMedium
-                                                            .fontWeight,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleMedium
-                                                            .fontStyle,
-                                                  ),
+                                              child: IconButton(
+                                                icon: Icon(
+                                                  Icons.menu_rounded,
                                                   color: FlutterFlowTheme.of(
                                                           context)
                                                       .primaryText,
-                                                  letterSpacing: 0.0,
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleMedium
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleMedium
-                                                          .fontStyle,
-                                                  lineHeight: 1.4,
                                                 ),
+                                                onPressed: () {
+                                                  scaffoldKey.currentState!
+                                                      .openDrawer();
+                                                },
+                                              ),
+                                            ),
                                           ),
-                                          if (myResponse != null)
-                                            Column(
+                                        ),
+                                      ),
+                                      Align(
+                                        alignment:
+                                            const AlignmentDirectional(0.0, 1.0),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                FlutterFlowTheme.of(context)
+                                                    .fullContrast60,
+                                                Colors.transparent
+                                              ],
+                                              stops: const [0.0, 0.4],
+                                              begin: const AlignmentDirectional(
+                                                  0.0, 1.0),
+                                              end: const AlignmentDirectional(
+                                                  0, -1.0),
+                                            ),
+                                            shape: BoxShape.rectangle,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(24.0),
+                                            child: Column(
                                               mainAxisSize: MainAxisSize.min,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.start,
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                          top: 8.0),
-                                                  child: Text(
-                                                    'You: ${myResponse.answer}',
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .bodyMedium,
-                                                  ),
-                                                ),
-                                                if (partnerResponse != null)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            top: 4.0),
-                                                    child: Text(
-                                                      '$partnerName: ${partnerResponse.answer}',
-                                                      style: FlutterFlowTheme
-                                                              .of(context)
-                                                          .bodyMedium
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .outfit(),
-                                                            color:
+                                                Row(
+                                                  mainAxisSize: MainAxisSize.max,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.end,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text(
+                                                            'Together for ${functions.relationshipDurationLabel(coupleData?.relationshipStartDate)}',
+                                                            style:
                                                                 FlutterFlowTheme.of(
                                                                         context)
-                                                                    .secondaryText,
+                                                                    .titleMedium
+                                                                    .override(
+                                                                      font: GoogleFonts
+                                                                          .plusJakartaSans(
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .w500,
+                                                                        fontStyle:
+                                                                            FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                                      ),
+                                                                      color:
+                                                                          FlutterFlowTheme.of(context).onPrimary,
+                                                                      letterSpacing:
+                                                                          0.0,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w500,
+                                                                      fontStyle:
+                                                                          FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                                      lineHeight:
+                                                                          1.4,
+                                                                    ),
                                                           ),
-                                                    ),
-                                                  )
-                                                else
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            top: 4.0),
-                                                    child: Text(
-                                                      'Waiting for $partnerName to answer...',
-                                                      style: FlutterFlowTheme
-                                                              .of(context)
-                                                          .bodySmall
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .outfit(),
-                                                            color:
+                                                          Text(
+                                                            '${currentUserDisplayName.split(' ').first} & ${partnerName.split(' ').first}',
+                                                            style:
                                                                 FlutterFlowTheme.of(
                                                                         context)
-                                                                    .secondaryText,
-                                                            fontStyle: FontStyle
-                                                                .italic,
+                                                                    .headlineLarge
+                                                                    .override(
+                                                                      font: GoogleFonts
+                                                                          .plusJakartaSans(
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .bold,
+                                                                        fontStyle:
+                                                                            FlutterFlowTheme.of(context).headlineLarge.fontStyle,
+                                                                      ),
+                                                                      color:
+                                                                          FlutterFlowTheme.of(context).onPrimary,
+                                                                      letterSpacing:
+                                                                          0.0,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                      fontStyle:
+                                                                          FlutterFlowTheme.of(context).headlineLarge.fontStyle,
+                                                                      lineHeight:
+                                                                          1.2,
+                                                                    ),
                                                           ),
+                                                        ].divide(const SizedBox(
+                                                            height: 4.0)),
+                                                      ),
                                                     ),
-                                                  ),
-                                              ],
-                                            ),
-                                          if (myResponse == null)
-                                            InkWell(
-                                              splashColor: Colors.transparent,
-                                              focusColor: Colors.transparent,
-                                              hoverColor: Colors.transparent,
-                                              highlightColor:
-                                                  Colors.transparent,
-                                              onTap: () async {
-                                                await _showAnswerDialog(
-                                                    dailyPrompt,
-                                                    partnerName,
-                                                    coupleRef);
-                                              },
-                                              child: wrapWithModel(
-                                                model: _model.buttonModel,
-                                                updateCallback: () =>
-                                                    safeSetState(() {}),
-                                                child: const ButtonWidget(
-                                                  iconPresent: false,
-                                                  iconEndPresent: false,
-                                                  content: 'Answer Together',
-                                                  variant: 'outline',
-                                                  size: 'small',
-                                                  fullWidth: false,
-                                                  loading: false,
-                                                  disabled: false,
+                                                    if (coupleData
+                                                                ?.relationshipDuration !=
+                                                            null &&
+                                                        coupleData!
+                                                            .relationshipDuration
+                                                            .isNotEmpty)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(left: 8.0),
+                                                        child: Container(
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: () {
+                                                              final d = coupleData
+                                                                  .relationshipDuration;
+                                                              if (d ==
+                                                                      '< 6 mos' ||
+                                                                  d ==
+                                                                      'Dating') {
+                                                                return const Color(
+                                                                    0xFF39D2C0);
+                                                              }
+                                                              if (d ==
+                                                                      '1-3 yrs' ||
+                                                                  d ==
+                                                                      'Exclusive') {
+                                                                return const Color(
+                                                                    0xFF4B39EF);
+                                                              }
+                                                              if (d ==
+                                                                      '3-5 yrs' ||
+                                                                  d ==
+                                                                      'Living Together') {
+                                                                return const Color(
+                                                                    0xFFEE8B60);
+                                                              }
+                                                              if (d ==
+                                                                      'Engaged' ||
+                                                                  d ==
+                                                                      'Married') {
+                                                                return const Color(
+                                                                    0xFFFFD700);
+                                                              }
+                                                              return FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .secondary;
+                                                            }(),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        12.0),
+                                                          ),
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal:
+                                                                      12.0,
+                                                                  vertical:
+                                                                      6.0),
+                                                          child: Text(
+                                                            coupleData
+                                                                .relationshipDuration,
+                                                            style:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodySmall
+                                                                    .override(
+                                                                      font: GoogleFonts
+                                                                          .outfit(),
+                                                                      color: Colors
+                                                                          .white,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                    ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
                                                 ),
-                                              ),
+                                              ].divide(const SizedBox(
+                                                  height: 4.0)),
                                             ),
-                                        ].divide(const SizedBox(height: 16.0)),
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
-                                  Column(
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(24.0),
+                                  child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     mainAxisAlignment: MainAxisAlignment.start,
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
-                                      Text(
-                                        'Upcoming Anniversaries',
-                                        style: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .override(
-                                              font: GoogleFonts.plusJakartaSans(
-                                                fontWeight: FontWeight.bold,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
-                                              letterSpacing: 0.0,
-                                              fontWeight: FontWeight.bold,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontStyle,
-                                              lineHeight: 1.4,
-                                            ),
-                                      ),
-                                      ...functions
-                                          .getAnniversariesList(
-                                              coupleData?.relationshipStartDate,
-                                              coupleData?.importantDates)
-                                          .map((anniv) => Container(
-                                                decoration: BoxDecoration(
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .secondaryBackground,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          24.0),
-                                                  border: Border.all(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .alternate,
-                                                    width: 1.0,
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: FlutterFlowTheme.of(context)
+                                              .secondaryBackground,
+                                          borderRadius:
+                                              BorderRadius.circular(24.0),
+                                          shape: BoxShape.rectangle,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(24.0),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                mainAxisSize: MainAxisSize.max,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.start,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.center,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.auto_awesome_rounded,
+                                                    size: 20.0,
                                                   ),
-                                                ),
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(
-                                                      24.0),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.max,
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.start,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Container(
-                                                        width: 50.0,
-                                                        height: 50.0,
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color:
+                                                  Text(
+                                                    'Today\'s Prompt',
+                                                    style: FlutterFlowTheme.of(
+                                                            context)
+                                                        .labelMedium
+                                                        .override(
+                                                          font: GoogleFonts.outfit(
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            fontStyle:
+                                                                FlutterFlowTheme.of(context).labelMedium.fontStyle,
+                                                          ),
+                                                          letterSpacing: 0.0,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          fontStyle:
+                                                              FlutterFlowTheme.of(context).labelMedium.fontStyle,
+                                                          lineHeight: 1.3,
+                                                        ),
+                                                  ),
+                                                ].divide(const SizedBox(
+                                                    width: 8.0)),
+                                              ),
+                                              Text(
+                                                dailyPrompt.replaceAll(
+                                                    'your partner',
+                                                    partnerName),
+                                                style: FlutterFlowTheme.of(
+                                                        context)
+                                                    .titleMedium
+                                                    .override(
+                                                      font: GoogleFonts
+                                                          .plusJakartaSans(
+                                                        fontWeight:
+                                                            FlutterFlowTheme.of(context).titleMedium.fontWeight,
+                                                        fontStyle:
+                                                            FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                      ),
+                                                      color:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .primaryText,
+                                                      letterSpacing: 0.0,
+                                                      fontWeight:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .titleMedium
+                                                              .fontWeight,
+                                                      fontStyle:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .titleMedium
+                                                              .fontStyle,
+                                                      lineHeight: 1.4,
+                                                    ),
+                                              ),
+                                              if (myResponse != null)
+                                                Column(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                              top: 8.0),
+                                                      child: Text(
+                                                        'You: ${myResponse.answer}',
+                                                        style:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .bodyMedium,
+                                                      ),
+                                                    ),
+                                                    if (partnerResponse != null)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(top: 4.0),
+                                                        child: Text(
+                                                          '$partnerName: ${partnerResponse.answer}',
+                                                          style:
                                                               FlutterFlowTheme.of(
                                                                       context)
-                                                                  .accent1,
-                                                          shape:
-                                                              BoxShape.circle,
-                                                        ),
-                                                        alignment:
-                                                            const AlignmentDirectional(
-                                                                0.0, 0.0),
-                                                        child: Column(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Text(
-                                                              anniv['days']
-                                                                  .toString(),
-                                                              style: FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .headlineSmall
+                                                                  .bodyMedium
                                                                   .override(
                                                                     font: GoogleFonts
-                                                                        .outfit(
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .bold,
-                                                                    ),
-                                                                    color:
-                                                                        FlutterFlowTheme.of(
-                                                                                context)
-                                                                            .primary,
+                                                                        .outfit(),
+                                                                    color: FlutterFlowTheme.of(context).secondaryText,
                                                                   ),
-                                                            ),
-                                                            const Text(
-                                                              'DAYS',
-                                                              style: TextStyle(
-                                                                  fontSize:
-                                                                      8.0,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold),
-                                                            ),
-                                                          ],
                                                         ),
-                                                      ),
-                                                      Expanded(
-                                                        child: Column(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment
-                                                                  .start,
-                                                          children: [
-                                                            Text(
-                                                              anniv['label']
-                                                                  as String,
-                                                              style: FlutterFlowTheme.of(
+                                                      )
+                                                    else
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(top: 4.0),
+                                                        child: Text(
+                                                          'Waiting for $partnerName to answer...',
+                                                          style:
+                                                              FlutterFlowTheme.of(
                                                                       context)
-                                                                  .bodyLarge
+                                                                  .bodySmall
                                                                   .override(
                                                                     font: GoogleFonts
-                                                                        .outfit(
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .bold,
-                                                                    ),
+                                                                        .outfit(),
+                                                                    color: FlutterFlowTheme.of(context).secondaryText,
+                                                                    fontStyle:
+                                                                        FontStyle
+                                                                            .italic,
                                                                   ),
-                                                            ),
-                                                            Text(
-                                                              'Started on ${dateTimeFormat('MMM d, yyyy', anniv['originalDate'] as DateTime)}',
-                                                              style: FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodySmall,
-                                                            ),
-                                                          ],
                                                         ),
                                                       ),
-                                                    ].divide(const SizedBox(
-                                                        width: 16.0)),
+                                                  ],
+                                                ),
+                                              if (myResponse == null)
+                                                InkWell(
+                                                  splashColor:
+                                                      Colors.transparent,
+                                                  focusColor:
+                                                      Colors.transparent,
+                                                  hoverColor:
+                                                      Colors.transparent,
+                                                  highlightColor:
+                                                      Colors.transparent,
+                                                  onTap: () async {
+                                                    await _showAnswerDialog(
+                                                        dailyPrompt,
+                                                        partnerName,
+                                                        coupleRef,
+                                                        partnerId);
+                                                  },
+                                                  child: wrapWithModel(
+                                                    model: _model.buttonModel,
+                                                    updateCallback: () =>
+                                                        safeSetState(() {}),
+                                                    child: const ButtonWidget(
+                                                      iconPresent: false,
+                                                      iconEndPresent: false,
+                                                      content:
+                                                          'Answer Together',
+                                                      variant: 'outline',
+                                                      size: 'small',
+                                                      fullWidth: false,
+                                                      loading: false,
+                                                      disabled: false,
+                                                    ),
                                                   ),
                                                 ),
-                                              )),
-                                    ].divide(const SizedBox(height: 12.0)),
-                                  ),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondaryBackground,
-                                      borderRadius: BorderRadius.circular(24.0),
-                                      shape: BoxShape.rectangle,
-                                      border: Border.all(
-                                        color: FlutterFlowTheme.of(context)
-                                            .alternate,
-                                        width: 1.0,
+                                            ].divide(const SizedBox(
+                                                height: 16.0)),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(24.0),
-                                      child: Column(
+                                      Column(
                                         mainAxisSize: MainAxisSize.min,
                                         mainAxisAlignment:
                                             MainAxisAlignment.start,
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                            CrossAxisAlignment.stretch,
                                         children: [
                                           Text(
-                                            'Daily Moods',
+                                            'Upcoming Anniversaries',
                                             style: FlutterFlowTheme.of(context)
-                                                .labelSmall,
-                                          ),
-                                          const SizedBox(height: 16),
-                                          InkWell(
-                                            onTap: () async {
-                                              await _showMoodPicker();
-                                            },
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.max,
-                                              children: [
-                                                Container(
-                                                  width: 40.0,
-                                                  height: 40.0,
-                                                  decoration: BoxDecoration(
-                                                    color: FlutterFlowTheme.of(
-                                                            context)
-                                                        .accent1,
-                                                    shape: BoxShape.circle,
+                                                .titleMedium
+                                                .override(
+                                                  font: GoogleFonts
+                                                      .plusJakartaSans(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontStyle:
+                                                        FlutterFlowTheme.of(context).titleMedium.fontStyle,
                                                   ),
-                                                  alignment:
-                                                      const AlignmentDirectional(
-                                                          0.0, 0.0),
-                                                  child: Text(
-                                                    currentUserDisplayName
-                                                            .isNotEmpty
-                                                        ? currentUserDisplayName[
-                                                                0]
-                                                            .toUpperCase()
-                                                        : 'M',
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .labelMedium,
-                                                  ),
+                                                  letterSpacing: 0.0,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontStyle:
+                                                      FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  lineHeight: 1.4,
                                                 ),
-                                                const SizedBox(width: 12),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Text('You',
-                                                          style: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .bodySmall),
-                                                      Text(
-                                                        'Feeling ${currentUserDocument?.mood ?? 'Normal'}',
-                                                        style: FlutterFlowTheme
-                                                                .of(context)
-                                                            .bodyMedium
-                                                            .override(
-                                                              font: GoogleFonts
-                                                                  .outfit(),
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                            ),
+                                          ),
+                                          ...functions
+                                              .getAnniversariesList(
+                                                  coupleData
+                                                      ?.relationshipStartDate,
+                                                  coupleData?.importantDates)
+                                              .map((anniv) => Container(
+                                                    decoration: BoxDecoration(
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .secondaryBackground,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              24.0),
+                                                      border: Border.all(
+                                                        color:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .alternate,
+                                                        width: 1.0,
                                                       ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                Icon(
-                                                  Icons.edit_note_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .secondaryText,
-                                                  size: 20,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                vertical: 12.0),
-                                            child: Divider(
-                                              height: 1,
-                                              thickness: 1,
-                                              color:
-                                                  FlutterFlowTheme.of(context)
-                                                      .alternate,
-                                            ),
-                                          ),
-                                          Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            children: [
-                                              Container(
-                                                width: 40.0,
-                                                height: 40.0,
-                                                decoration: BoxDecoration(
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryBackground,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                alignment:
-                                                    const AlignmentDirectional(
-                                                        0.0, 0.0),
-                                                child: Text(
-                                                  partnerName.isNotEmpty
-                                                      ? partnerName[0]
-                                                          .toUpperCase()
-                                                      : 'P',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .labelMedium,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(partnerName,
-                                                        style: FlutterFlowTheme
-                                                                .of(context)
-                                                            .bodySmall),
-                                                    Text(
-                                                      'Feeling $partnerMood',
-                                                      style: FlutterFlowTheme
-                                                              .of(context)
-                                                          .bodyMedium
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .outfit(),
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .bold,
-                                                          ),
                                                     ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.start,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Quick Actions',
-                                        style: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .override(
-                                              font: GoogleFonts.plusJakartaSans(
-                                                fontWeight: FontWeight.bold,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
-                                              letterSpacing: 0.0,
-                                              fontWeight: FontWeight.bold,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontStyle,
-                                              lineHeight: 1.4,
-                                            ),
-                                      ),
-                                      SingleChildScrollView(
-                                        scrollDirection: Axis.horizontal,
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.start,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            wrapWithModel(
-                                              model: _model.quickActionModel1,
-                                              updateCallback: () =>
-                                                  safeSetState(() {}),
-                                              child: QuickActionWidget(
-                                                onTap: () async {
-                                                  context.pushNamed(
-                                                      AppreciationJournalWidget
-                                                          .routeName);
-                                                },
-                                                action:
-                                                    'navigate(appreciation_journal)',
-                                                tone: const Color(0x00000000),
-                                                icon: Icon(
-                                                  Icons.favorite_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                  size: 24.0,
-                                                ),
-                                                label: 'Send Appreciation',
-                                              ),
-                                            ),
-                                            wrapWithModel(
-                                              model: _model.quickActionModel2,
-                                              updateCallback: () =>
-                                                  safeSetState(() {}),
-                                              child: QuickActionWidget(
-                                                onTap: () async {
-                                                  context.pushNamed(
-                                                      MemoriesScrapbookWidget
-                                                          .routeName);
-                                                },
-                                                action:
-                                                    'navigate(memories_scrapbook)',
-                                                tone: const Color(0x00000000),
-                                                icon: Icon(
-                                                  Icons.photo_library_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                  size: 24.0,
-                                                ),
-                                                label: 'Add Memory',
-                                              ),
-                                            ),
-                                            wrapWithModel(
-                                              model: _model.quickActionModel3,
-                                              updateCallback: () =>
-                                                  safeSetState(() {}),
-                                              child: QuickActionWidget(
-                                                onTap: () async {
-                                                  context.pushNamed(
-                                                      SharedCalendarWidget
-                                                          .routeName);
-                                                },
-                                                action:
-                                                    'navigate(shared_calendar)',
-                                                tone:
-                                                    FlutterFlowTheme.of(context)
-                                                        .primary,
-                                                icon: Icon(
-                                                  Icons.restaurant_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                  size: 24.0,
-                                                ),
-                                                label: 'Plan Date',
-                                              ),
-                                            ),
-                                            wrapWithModel(
-                                              model: _model.quickActionModel4,
-                                              updateCallback: () =>
-                                                  safeSetState(() {}),
-                                              child: QuickActionWidget(
-                                                onTap: () async {
-                                                  context.pushNamed(
-                                                      PlanningListsWidget
-                                                          .routeName);
-                                                },
-                                                action:
-                                                    'navigate(planning_lists)',
-                                                tone: const Color(0x00000000),
-                                                icon: Icon(
-                                                  Icons.event_available_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryText,
-                                                  size: 24.0,
-                                                ),
-                                                label: 'Weekly Check-in',
-                                              ),
-                                            ),
-                                          ].divide(const SizedBox(width: 16.0)),
-                                        ),
-                                      ),
-                                    ].divide(const SizedBox(height: 16.0)),
-                                  ),
-                                  InkWell(
-                                    splashColor: Colors.transparent,
-                                    focusColor: Colors.transparent,
-                                    hoverColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    onTap: () async {
-                                      context.goNamed(
-                                          SharedCalendarWidget.routeName);
-                                    },
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: FlutterFlowTheme.of(context)
-                                            .secondaryBackground,
-                                        borderRadius:
-                                            BorderRadius.circular(24.0),
-                                        shape: BoxShape.rectangle,
-                                        border: Border.all(
-                                          color: FlutterFlowTheme.of(context)
-                                              .alternate,
-                                          width: 1.0,
-                                        ),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(24.0),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.start,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            Container(
-                                              width: 50.0,
-                                              height: 50.0,
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(16.0),
-                                                shape: BoxShape.rectangle,
-                                              ),
-                                              alignment:
-                                                  const AlignmentDirectional(
-                                                      0.0, 0.0),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.start,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                children: [
-                                                  Text(
-                                                    'UPCOMING',
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .labelSmall
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .labelSmall
-                                                                    .fontStyle,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              24.0),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.max,
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .start,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Container(
+                                                            width: 50.0,
+                                                            height: 50.0,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .accent1,
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                            ),
+                                                            alignment:
+                                                                const AlignmentDirectional(
+                                                                    0.0, 0.0),
+                                                            child: Column(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Text(
+                                                                  anniv['days']
+                                                                      .toString(),
+                                                                  style: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .headlineSmall
+                                                                      .override(
+                                                                        font: GoogleFonts
+                                                                            .outfit(
+                                                                          fontWeight:
+                                                                              FontWeight.bold,
+                                                                        ),
+                                                                        color:
+                                                                            FlutterFlowTheme.of(context).primary,
+                                                                      ),
+                                                                ),
+                                                                const Text(
+                                                                  'DAYS',
+                                                                  style: TextStyle(
+                                                                      fontSize:
+                                                                          8.0,
+                                                                      fontWeight:
+                                                                          FontWeight.bold),
+                                                                ),
+                                                              ],
+                                                            ),
                                                           ),
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .labelSmall
-                                                                  .fontStyle,
-                                                          lineHeight: 1.2,
-                                                        ),
-                                                  ),
-                                                  Icon(Icons.calendar_today,
-                                                      size: 20,
-                                                      color:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primary),
-                                                ].divide(const SizedBox(
-                                                    height: 2.0)),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 1,
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.start,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                children: [
-                                                  Text(
-                                                    'Check Shared Calendar',
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .bodyLarge
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyLarge
-                                                                    .fontStyle,
+                                                          Expanded(
+                                                            child: Column(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              children: [
+                                                                Text(
+                                                                  anniv['label']
+                                                                      as String,
+                                                                  style:
+                                                                      FlutterFlowTheme.of(
+                                                                              context)
+                                                                          .bodyLarge
+                                                                          .override(
+                                                                            font: GoogleFonts
+                                                                                .outfit(
+                                                                              fontWeight:
+                                                                                  FontWeight.bold,
+                                                                            ),
+                                                                          ),
+                                                                ),
+                                                                Text(
+                                                                  'Started on ${dateTimeFormat('MMM d, yyyy', anniv['originalDate'] as DateTime)}',
+                                                                  style: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .bodySmall,
+                                                                ),
+                                                              ],
+                                                            ),
                                                           ),
-                                                          color:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .primaryText,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyLarge
-                                                                  .fontStyle,
-                                                          lineHeight: 1.6,
-                                                        ),
-                                                  ),
-                                                  Text(
-                                                    'Plan your next quality time',
-                                                    style: FlutterFlowTheme.of(
-                                                            context)
-                                                        .bodySmall
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontStyle,
-                                                          ),
-                                                          color:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .secondaryText,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodySmall
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodySmall
-                                                                  .fontStyle,
-                                                          lineHeight: 1.5,
-                                                        ),
-                                                  ),
-                                                ].divide(const SizedBox(
-                                                    height: 2.0)),
-                                              ),
-                                            ),
-                                            Icon(
-                                              Icons.chevron_right_rounded,
-                                              color:
-                                                  FlutterFlowTheme.of(context)
-                                                      .secondaryText,
-                                              size: 24.0,
-                                            ),
-                                          ].divide(const SizedBox(width: 16.0)),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.start,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        'Our Primary Goals',
-                                        style: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .override(
-                                              font: GoogleFonts.plusJakartaSans(
-                                                fontWeight: FontWeight.bold,
-                                                fontStyle:
-                                                    FlutterFlowTheme.of(context)
-                                                        .titleMedium
-                                                        .fontStyle,
-                                              ),
-                                              letterSpacing: 0.0,
-                                              fontWeight: FontWeight.bold,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontStyle,
-                                              lineHeight: 1.4,
-                                            ),
+                                                        ].divide(const SizedBox(
+                                                            width: 16.0)),
+                                                      ),
+                                                    ),
+                                                  )),
+                                        ].divide(const SizedBox(height: 12.0)),
                                       ),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1330,55 +1260,768 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              if (coupleData?.primaryGoals !=
-                                                      null &&
-                                                  coupleData!
-                                                      .primaryGoals.isNotEmpty)
-                                                ...coupleData.primaryGoals
-                                                    .map((goal) => Padding(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .only(
-                                                                  bottom: 8.0),
-                                                          child: Row(
-                                                            children: [
-                                                              Icon(
-                                                                  Icons
-                                                                      .check_circle_rounded,
-                                                                  size: 18,
-                                                                  color: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .primary),
-                                                              const SizedBox(
-                                                                  width: 8.0),
-                                                              Text(goal,
-                                                                  style: FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodyMedium),
-                                                            ],
+                                              Text(
+                                                'Daily Moods',
+                                                style: FlutterFlowTheme.of(
+                                                        context)
+                                                    .labelSmall,
+                                              ),
+                                              const SizedBox(height: 16),
+                                              InkWell(
+                                                onTap: () async {
+                                                  await _showMoodPicker(
+                                                      partnerId);
+                                                },
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.max,
+                                                  children: [
+                                                    Container(
+                                                      width: 40.0,
+                                                      height: 40.0,
+                                                      decoration: BoxDecoration(
+                                                        color: FlutterFlowTheme.of(
+                                                                context)
+                                                            .accent1,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                      alignment:
+                                                          const AlignmentDirectional(
+                                                              0.0, 0.0),
+                                                      child: Text(
+                                                        currentUserDisplayName
+                                                                .isNotEmpty
+                                                            ? currentUserDisplayName[
+                                                                    0]
+                                                                .toUpperCase()
+                                                            : 'M',
+                                                        style: FlutterFlowTheme.of(
+                                                                context)
+                                                            .labelMedium,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 12),
+                                                    Expanded(
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text('You',
+                                                              style:
+                                                                  FlutterFlowTheme.of(context).bodySmall),
+                                                          Text(
+                                                            'Feeling ${currentUserDocument?.mood ?? 'Normal'}',
+                                                            style:
+                                                                FlutterFlowTheme.of(context).bodyMedium.override(
+                                                                      font: GoogleFonts
+                                                                          .outfit(),
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                    ),
                                                           ),
-                                                        ))
-                                              else
-                                                Text(
-                                                  'No goals set yet.',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .bodyMedium,
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    Icon(
+                                                      Icons.edit_note_rounded,
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .secondaryText,
+                                                      size: 20,
+                                                    ),
+                                                  ],
                                                 ),
-                                            ].divide(
-                                                const SizedBox(height: 16.0)),
+                                              ),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        vertical: 12.0),
+                                                child: Divider(
+                                                  height: 1,
+                                                  thickness: 1,
+                                                  color: FlutterFlowTheme.of(
+                                                          context)
+                                                      .alternate,
+                                                ),
+                                              ),
+                                              Row(
+                                                mainAxisSize: MainAxisSize.max,
+                                                children: [
+                                                  Container(
+                                                    width: 40.0,
+                                                    height: 40.0,
+                                                    decoration: BoxDecoration(
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .primaryBackground,
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                    child: partnerData
+                                                                    ?.photoUrl !=
+                                                                null &&
+                                                            partnerData!
+                                                                .photoUrl
+                                                                .isNotEmpty
+                                                        ? ClipRRect(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        20),
+                                                            child:
+                                                                CachedNetworkImage(
+                                                              imageUrl:
+                                                                  partnerData
+                                                                      .photoUrl,
+                                                              fit: BoxFit.cover,
+                                                            ),
+                                                          )
+                                                        : Center(
+                                                            child: Text(
+                                                              partnerName
+                                                                      .isNotEmpty
+                                                                  ? partnerName[
+                                                                          0]
+                                                                      .toUpperCase()
+                                                                  : 'P',
+                                                              style:
+                                                                  FlutterFlowTheme.of(context).labelMedium,
+                                                            ),
+                                                          ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Text(partnerName,
+                                                            style:
+                                                                FlutterFlowTheme.of(context).bodySmall),
+                                                        Text(
+                                                          'Feeling $partnerMood',
+                                                          style:
+                                                              FlutterFlowTheme.of(context).bodyMedium.override(
+                                                                    font: GoogleFonts
+                                                                        .outfit(),
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold,
+                                                                  ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
-                                    ].divide(const SizedBox(height: 16.0)),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            'Shared Lists',
+                                            style: FlutterFlowTheme.of(context)
+                                                .titleMedium
+                                                .override(
+                                                  font: GoogleFonts
+                                                      .plusJakartaSans(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontStyle:
+                                                        FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  ),
+                                                  letterSpacing: 0.0,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontStyle:
+                                                      FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  lineHeight: 1.4,
+                                                ),
+                                          ),
+                                          SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.max,
+                                              children: [
+                                                InkWell(
+                                                  onTap: () async {
+                                                    await _showListDetails(
+                                                        'Shopping Wishlist',
+                                                        coupleRef);
+                                                  },
+                                                  child: Container(
+                                                    width: 120,
+                                                    padding: const EdgeInsets
+                                                        .all(12),
+                                                    decoration: BoxDecoration(
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .secondaryBackground,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              16),
+                                                      border: Border.all(
+                                                          color:
+                                                              FlutterFlowTheme.of(context).alternate),
+                                                    ),
+                                                    child: Column(
+                                                      children: [
+                                                        Icon(
+                                                            Icons
+                                                                .shopping_cart_rounded,
+                                                            color:
+                                                                FlutterFlowTheme.of(context).secondary),
+                                                        const SizedBox(
+                                                            height: 8),
+                                                        Text('Shopping',
+                                                            style:
+                                                                FlutterFlowTheme.of(context).labelSmall),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                                InkWell(
+                                                  onTap: () async {
+                                                    await _showListDetails(
+                                                        'Restaurant Wishlist',
+                                                        coupleRef);
+                                                  },
+                                                  child: Container(
+                                                    width: 120,
+                                                    padding: const EdgeInsets
+                                                        .all(12),
+                                                    decoration: BoxDecoration(
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .secondaryBackground,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              16),
+                                                      border: Border.all(
+                                                          color:
+                                                              FlutterFlowTheme.of(context).alternate),
+                                                    ),
+                                                    child: Column(
+                                                      children: [
+                                                        Icon(
+                                                            Icons
+                                                                .restaurant_rounded,
+                                                            color:
+                                                                FlutterFlowTheme.of(context).primary),
+                                                        const SizedBox(
+                                                            height: 8),
+                                                        Text('Restaurants',
+                                                            style:
+                                                                FlutterFlowTheme.of(context).labelSmall),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                                InkWell(
+                                                  onTap: () async {
+                                                    await _showListDetails(
+                                                        'Movie List',
+                                                        coupleRef);
+                                                  },
+                                                  child: Container(
+                                                    width: 120,
+                                                    padding: const EdgeInsets
+                                                        .all(12),
+                                                    decoration: BoxDecoration(
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .secondaryBackground,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              16),
+                                                      border: Border.all(
+                                                          color:
+                                                              FlutterFlowTheme.of(context).alternate),
+                                                    ),
+                                                    child: Column(
+                                                      children: [
+                                                        Icon(
+                                                            Icons.movie_rounded,
+                                                            color:
+                                                                FlutterFlowTheme.of(context).tertiary),
+                                                        const SizedBox(
+                                                            height: 8),
+                                                        Text('Movies',
+                                                            style:
+                                                                FlutterFlowTheme.of(context).labelSmall),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                                InkWell(
+                                                  onTap: () async {
+                                                    await _showListDetails(
+                                                        'Gift Ideas',
+                                                        coupleRef);
+                                                  },
+                                                  child: Container(
+                                                    width: 120,
+                                                    padding: const EdgeInsets
+                                                        .all(12),
+                                                    decoration: BoxDecoration(
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .secondaryBackground,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              16),
+                                                      border: Border.all(
+                                                          color:
+                                                              FlutterFlowTheme.of(context).alternate),
+                                                    ),
+                                                    child: Column(
+                                                      children: [
+                                                        Icon(
+                                                            Icons
+                                                                .card_giftcard_rounded,
+                                                            color:
+                                                                FlutterFlowTheme.of(context).primary),
+                                                        const SizedBox(
+                                                            height: 8),
+                                                        Text('Gift Ideas',
+                                                            style:
+                                                                FlutterFlowTheme.of(context).labelSmall),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ].divide(const SizedBox(
+                                                  width: 12.0)),
+                                            ),
+                                          ),
+                                        ].divide(const SizedBox(height: 16.0)),
+                                      ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Quick Actions',
+                                            style: FlutterFlowTheme.of(context)
+                                                .titleMedium
+                                                .override(
+                                                  font: GoogleFonts
+                                                      .plusJakartaSans(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontStyle:
+                                                        FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  ),
+                                                  letterSpacing: 0.0,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontStyle:
+                                                      FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  lineHeight: 1.4,
+                                                ),
+                                          ),
+                                          SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.center,
+                                              children: [
+                                                wrapWithModel(
+                                                  model:
+                                                      _model.quickActionModel1,
+                                                  updateCallback: () =>
+                                                      safeSetState(() {}),
+                                                  child: QuickActionWidget(
+                                                    onTap: () async {
+                                                      context.pushNamed(
+                                                          AppreciationJournalWidget
+                                                              .routeName);
+                                                    },
+                                                    action:
+                                                        'navigate(appreciation_journal)',
+                                                    tone: const Color(
+                                                        0x00000000),
+                                                    icon: Icon(
+                                                      Icons.favorite_rounded,
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .primaryText,
+                                                      size: 24.0,
+                                                    ),
+                                                    label: 'Send Appreciation',
+                                                  ),
+                                                ),
+                                                wrapWithModel(
+                                                  model:
+                                                      _model.quickActionModel2,
+                                                  updateCallback: () =>
+                                                      safeSetState(() {}),
+                                                  child: QuickActionWidget(
+                                                    onTap: () async {
+                                                      context.pushNamed(
+                                                          MemoriesScrapbookWidget
+                                                              .routeName);
+                                                    },
+                                                    action:
+                                                        'navigate(memories_scrapbook)',
+                                                    tone: const Color(
+                                                        0x00000000),
+                                                    icon: Icon(
+                                                      Icons
+                                                          .photo_library_rounded,
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .primaryText,
+                                                      size: 24.0,
+                                                    ),
+                                                    label: 'Add Memory',
+                                                  ),
+                                                ),
+                                                wrapWithModel(
+                                                  model:
+                                                      _model.quickActionModel3,
+                                                  updateCallback: () =>
+                                                      safeSetState(() {}),
+                                                  child: QuickActionWidget(
+                                                    onTap: () async {
+                                                      context.pushNamed(
+                                                          SharedCalendarWidget
+                                                              .routeName);
+                                                    },
+                                                    action:
+                                                        'navigate(shared_calendar)',
+                                                    tone: FlutterFlowTheme.of(
+                                                            context)
+                                                        .primary,
+                                                    icon: Icon(
+                                                      Icons.restaurant_rounded,
+                                                      color: FlutterFlowTheme.of(
+                                                              context)
+                                                          .primaryText,
+                                                      size: 24.0,
+                                                    ),
+                                                    label: 'Plan Date',
+                                                  ),
+                                                ),
+                                              ].divide(const SizedBox(
+                                                  width: 16.0)),
+                                            ),
+                                          ),
+                                        ].divide(const SizedBox(height: 16.0)),
+                                      ),
+                                      StreamBuilder<List<EventsRecord>>(
+                                        stream: queryEventsRecord(
+                                          queryBuilder: (q) => q.where(
+                                              'couple_ref',
+                                              isEqualTo: coupleRef),
+                                        ),
+                                        builder: (context, snapshot) {
+                                          final allEvents = snapshot.data ?? [];
+                                          final nextOccurrence =
+                                              _getNextOccurrence(
+                                                  allEvents, coupleData);
+
+                                          return InkWell(
+                                            splashColor: Colors.transparent,
+                                            focusColor: Colors.transparent,
+                                            hoverColor: Colors.transparent,
+                                            highlightColor: Colors.transparent,
+                                            onTap: () async {
+                                              context.goNamed(
+                                                  SharedCalendarWidget
+                                                      .routeName);
+                                            },
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: FlutterFlowTheme.of(
+                                                        context)
+                                                    .secondaryBackground,
+                                                borderRadius:
+                                                    BorderRadius.circular(24.0),
+                                                shape: BoxShape.rectangle,
+                                                border: Border.all(
+                                                  color: FlutterFlowTheme.of(
+                                                          context)
+                                                      .alternate,
+                                                  width: 1.0,
+                                                ),
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.all(24.0),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.max,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.start,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.center,
+                                                  children: [
+                                                    Container(
+                                                      width: 72.0,
+                                                      height: 50.0,
+                                                      decoration:
+                                                          BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(16.0),
+                                                        shape:
+                                                            BoxShape.rectangle,
+                                                      ),
+                                                      alignment:
+                                                          const AlignmentDirectional(
+                                                              0.0, 0.0),
+                                                      child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .start,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Text(
+                                                            'UPCOMING',
+                                                            maxLines: 1,
+                                                            style: FlutterFlowTheme.of(
+                                                                    context)
+                                                                .labelSmall
+                                                                .override(
+                                                                  font: GoogleFonts
+                                                                      .outfit(
+                                                                    fontWeight:
+                                                                        FontWeight.bold,
+                                                                    fontStyle:
+                                                                        FlutterFlowTheme.of(context).labelSmall.fontStyle,
+                                                                  ),
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  fontStyle:
+                                                                      FlutterFlowTheme.of(context).labelSmall.fontStyle,
+                                                                  lineHeight:
+                                                                      1.2,
+                                                                ),
+                                                          ),
+                                                          Icon(
+                                                              Icons
+                                                                  .calendar_today,
+                                                              size: 20,
+                                                              color: FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .primary),
+                                                        ].divide(const SizedBox(
+                                                            height: 2.0)),
+                                                      ),
+                                                    ),
+                                                    Expanded(
+                                                      flex: 1,
+                                                      child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .start,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Text(
+                                                            nextOccurrence?[
+                                                                    'title']
+                                                                as String? ??
+                                                                'Check Shared Calendar',
+                                                            style: FlutterFlowTheme.of(
+                                                                    context)
+                                                                .bodyLarge
+                                                                .override(
+                                                                  font: GoogleFonts
+                                                                      .outfit(
+                                                                    fontWeight:
+                                                                        FontWeight.bold,
+                                                                    fontStyle:
+                                                                        FlutterFlowTheme.of(context).bodyLarge.fontStyle,
+                                                                  ),
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .primaryText,
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  fontStyle:
+                                                                      FlutterFlowTheme.of(context).bodyLarge.fontStyle,
+                                                                  lineHeight:
+                                                                      1.6,
+                                                                ),
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                          ),
+                                                          Text(
+                                                            nextOccurrence !=
+                                                                    null
+                                                                ? '${dateTimeFormat('MMM d', nextOccurrence['startTime'] as DateTime)} • ${nextOccurrence['isAllDay'] == true ? 'All Day' : dateTimeFormat('h:mm a', nextOccurrence['startTime'] as DateTime)}'
+                                                                : 'Plan your next quality time',
+                                                            style: FlutterFlowTheme.of(
+                                                                    context)
+                                                                .bodySmall
+                                                                .override(
+                                                                  font: GoogleFonts
+                                                                      .outfit(
+                                                                    fontWeight:
+                                                                        FlutterFlowTheme.of(context).bodySmall.fontWeight,
+                                                                    fontStyle:
+                                                                        FlutterFlowTheme.of(context).bodySmall.fontStyle,
+                                                                  ),
+                                                                  color: FlutterFlowTheme.of(
+                                                                          context)
+                                                                      .secondaryText,
+                                                                  letterSpacing:
+                                                                      0.0,
+                                                                  fontWeight:
+                                                                      FlutterFlowTheme.of(context).bodySmall.fontWeight,
+                                                                  fontStyle:
+                                                                      FlutterFlowTheme.of(context).bodySmall.fontStyle,
+                                                                  lineHeight:
+                                                                      1.5,
+                                                                ),
+                                                          ),
+                                                        ].divide(const SizedBox(
+                                                            height: 2.0)),
+                                                      ),
+                                                    ),
+                                                    Icon(
+                                                      Icons
+                                                          .chevron_right_rounded,
+                                                      color:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .secondaryText,
+                                                      size: 24.0,
+                                                    ),
+                                                  ].divide(const SizedBox(
+                                                      width: 16.0)),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            'MyLuv Primary Goals',
+                                            style: FlutterFlowTheme.of(context)
+                                                .titleMedium
+                                                .override(
+                                                  font: GoogleFonts
+                                                      .plusJakartaSans(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontStyle:
+                                                        FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  ),
+                                                  letterSpacing: 0.0,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontStyle:
+                                                      FlutterFlowTheme.of(context).titleMedium.fontStyle,
+                                                  lineHeight: 1.4,
+                                                ),
+                                          ),
+                                          Container(
+                                            decoration: BoxDecoration(
+                                              color: FlutterFlowTheme.of(context)
+                                                  .secondaryBackground,
+                                              borderRadius:
+                                                  BorderRadius.circular(24.0),
+                                              shape: BoxShape.rectangle,
+                                              border: Border.all(
+                                                color: FlutterFlowTheme.of(
+                                                        context)
+                                                    .alternate,
+                                                width: 1.0,
+                                              ),
+                                            ),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(24.0),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.start,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  if (coupleData
+                                                              ?.primaryGoals !=
+                                                          null &&
+                                                      coupleData!
+                                                          .primaryGoals
+                                                          .isNotEmpty)
+                                                    ...coupleData.primaryGoals
+                                                        .map((goal) => Padding(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .only(
+                                                                      bottom:
+                                                                          8.0),
+                                                              child: Row(
+                                                                children: [
+                                                                  Icon(
+                                                                      Icons
+                                                                          .check_circle_rounded,
+                                                                      size: 18,
+                                                                      color: FlutterFlowTheme.of(context).primary),
+                                                                  const SizedBox(
+                                                                      width:
+                                                                          8.0),
+                                                                  Text(goal,
+                                                                      style:
+                                                                          FlutterFlowTheme.of(context).bodyMedium),
+                                                                ],
+                                                              ),
+                                                            ))
+                                                  else
+                                                    Text(
+                                                      'No goals set yet.',
+                                                      style:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .bodyMedium,
+                                                    ),
+                                                ].divide(const SizedBox(
+                                                    height: 16.0)),
+                                              ),
+                                            ),
+                                          ),
+                                        ].divide(const SizedBox(height: 16.0)),
+                                      ),
+                                    ].divide(const SizedBox(height: 24.0)),
                                   ),
-                                ].divide(const SizedBox(height: 24.0)),
-                              ),
+                                ),
+                                const SizedBox(height: 120.0),
+                              ],
                             ),
-                            const SizedBox(height: 120.0),
-                          ],
-                        ),
-                      );
+                          );
                         },
                       );
                     },

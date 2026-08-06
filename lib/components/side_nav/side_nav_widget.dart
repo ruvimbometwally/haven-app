@@ -1,3 +1,5 @@
+import '/auth/firebase_auth/auth_util.dart';
+import '/backend/backend.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:flutter/material.dart';
@@ -84,108 +86,124 @@ class _SideNavWidgetState extends State<SideNavWidget> {
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
 
-    return Drawer(
-      backgroundColor: theme.secondaryBackground,
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: theme.primary,
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 60.0,
-                      height: 60.0,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.favorite_rounded,
-                        color: theme.primary,
-                        size: 32.0,
+    return AuthUserStreamWidget(
+      builder: (context) {
+        final partnerId = currentUserDocument?.partnerId ?? '';
+
+        return StreamBuilder<UsersRecord>(
+          stream: partnerId.isNotEmpty
+              ? UsersRecord.getDocument(UsersRecord.collection.doc(partnerId))
+              : Stream.empty(),
+          builder: (context, snapshot) {
+            final partnerName = snapshot.data?.displayName ?? 'Partner';
+
+            return Drawer(
+              backgroundColor: theme.secondaryBackground,
+              child: Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: theme.primary,
+                    ),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(24.0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 60.0,
+                              height: 60.0,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(30.0),
+                                child: Image.network(
+                                  'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/MyLuv_logo_final.png?alt=media&token=3cd7dab2-b9c6-495d-997e-247e9c0dc552',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12.0),
+                            Text(
+                              'MyLuv',
+                              style: theme.headlineSmall.override(
+                                font: GoogleFonts.plusJakartaSans(),
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'Connected with $partnerName',
+                              style: theme.bodySmall.override(
+                                font: GoogleFonts.outfit(),
+                                color: Colors.white.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12.0),
-                    Text(
-                      'OurLuv',
-                      style: theme.headlineSmall.override(
-                        font: GoogleFonts.plusJakartaSans(),
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        _buildNavItem(
+                          label: 'Dashboard',
+                          icon: Icons.dashboard_rounded,
+                          routeName: 'HomeDashboard',
+                        ),
+                        _buildNavItem(
+                          label: 'Conversations',
+                          icon: Icons.chat_bubble_rounded,
+                          routeName: 'Conversations',
+                        ),
+                        _buildNavItem(
+                          label: 'Shared Calendar',
+                          icon: Icons.calendar_month_rounded,
+                          routeName: 'SharedCalendar',
+                        ),
+                        _buildNavItem(
+                          label: 'Memories',
+                          icon: Icons.photo_library_rounded,
+                          routeName: 'MemoriesScrapbook',
+                        ),
+                        _buildNavItem(
+                          label: 'Appreciation Journal',
+                          icon: Icons.favorite_rounded,
+                          routeName: 'AppreciationJournal',
+                        ),
+                        _buildNavItem(
+                          label: 'Planning Lists',
+                          icon: Icons.checklist_rounded,
+                          routeName: 'PlanningLists',
+                        ),
+                        _buildNavItem(
+                          label: 'Our Profile',
+                          icon: Icons.people_rounded,
+                          routeName: 'RelationshipProfileUs',
+                        ),
+                        const Divider(),
+                        _buildNavItem(
+                          label: 'Settings',
+                          icon: Icons.settings_rounded,
+                          routeName: 'SettingsPrivacy',
+                        ),
+                      ],
                     ),
-                    Text(
-                      'Your private space',
-                      style: theme.bodySmall.override(
-                        font: GoogleFonts.outfit(),
-                        color: Colors.white.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                _buildNavItem(
-                  label: 'Dashboard',
-                  icon: Icons.dashboard_rounded,
-                  routeName: 'HomeDashboard',
-                ),
-                _buildNavItem(
-                  label: 'Conversations',
-                  icon: Icons.chat_bubble_rounded,
-                  routeName: 'Conversations',
-                ),
-                _buildNavItem(
-                  label: 'Shared Calendar',
-                  icon: Icons.calendar_month_rounded,
-                  routeName: 'SharedCalendar',
-                ),
-                _buildNavItem(
-                  label: 'Memories',
-                  icon: Icons.photo_library_rounded,
-                  routeName: 'MemoriesScrapbook',
-                ),
-                _buildNavItem(
-                  label: 'Appreciation Journal',
-                  icon: Icons.favorite_rounded,
-                  routeName: 'AppreciationJournal',
-                ),
-                _buildNavItem(
-                  label: 'Planning Lists',
-                  icon: Icons.checklist_rounded,
-                  routeName: 'PlanningLists',
-                ),
-                _buildNavItem(
-                  label: 'Relationship Profile',
-                  icon: Icons.people_rounded,
-                  routeName: 'RelationshipProfileUs',
-                ),
-                const Divider(),
-                _buildNavItem(
-                  label: 'Settings',
-                  icon: Icons.settings_rounded,
-                  routeName: 'SettingsPrivacy',
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+            );
+          },
+        );
+      },
     );
   }
 }

@@ -51,30 +51,23 @@ class _DayCellWidgetState extends State<DayCellWidget> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44.0,
       height: 52.0,
       decoration: BoxDecoration(
-        color: valueOrDefault<Color>(
-          valueOrDefault<bool>(
-            widget.isSelected,
-            false,
-          )
-              ? const Color(0x00000000)
-              : Colors.transparent,
-          Colors.transparent,
-        ),
-        borderRadius: BorderRadius.circular(24.0),
+        color: widget.isSelected
+            ? FlutterFlowTheme.of(context).primary
+            : (widget.hasEvent
+                ? FlutterFlowTheme.of(context).primary.withValues(alpha: 0.1)
+                : Colors.transparent),
+        borderRadius: BorderRadius.circular(12.0),
         shape: BoxShape.rectangle,
         border: Border.all(
-          color: valueOrDefault<Color>(
-            valueOrDefault<bool>(
-              widget.isToday,
-              false,
-            )
-                ? const Color(0x00000000)
-                : Colors.transparent,
-            Colors.transparent,
-          ),
+          color: widget.isToday
+              ? FlutterFlowTheme.of(context).primary
+              : (widget.isSelected
+                  ? FlutterFlowTheme.of(context).primary
+                  : (widget.hasEvent
+                      ? FlutterFlowTheme.of(context).primary
+                      : Colors.transparent)),
           width: 1.0,
         ),
       ),
@@ -84,52 +77,27 @@ class _DayCellWidgetState extends State<DayCellWidget> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
-            valueOrDefault<String>(
-              widget.day,
-              '14',
-            ),
+            widget.day,
             style: FlutterFlowTheme.of(context).labelMedium.override(
                   font: GoogleFonts.outfit(
-                    fontWeight:
-                        FlutterFlowTheme.of(context).labelMedium.fontWeight,
-                    fontStyle:
-                        FlutterFlowTheme.of(context).labelMedium.fontStyle,
+                    fontWeight: FontWeight.bold,
                   ),
-                  color: valueOrDefault<Color>(
-                    valueOrDefault<bool>(
-                      widget.isSelected,
-                      false,
-                    )
-                        ? FlutterFlowTheme.of(context).onPrimary
-                        : FlutterFlowTheme.of(context).primaryText,
-                    FlutterFlowTheme.of(context).primaryText,
-                  ),
+                  color: widget.isSelected
+                      ? Colors.white
+                      : FlutterFlowTheme.of(context).primaryText,
                   letterSpacing: 0.0,
-                  fontWeight:
-                      FlutterFlowTheme.of(context).labelMedium.fontWeight,
-                  fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
                   lineHeight: 1.3,
                 ),
           ),
-          if (valueOrDefault<bool>(
-            widget.hasEvent,
-            false,
-          ))
+          if (widget.hasEvent)
             Container(
               width: 4.0,
               height: 4.0,
               decoration: BoxDecoration(
-                color: valueOrDefault<Color>(
-                  valueOrDefault<bool>(
-                    widget.hasEvent,
-                    false,
-                  )
-                      ? const Color(0x00000000)
-                      : Colors.transparent,
-                  Colors.transparent,
-                ),
-                borderRadius: BorderRadius.circular(9999.0),
-                shape: BoxShape.rectangle,
+                color: widget.isSelected
+                    ? Colors.white
+                    : FlutterFlowTheme.of(context).primary,
+                shape: BoxShape.circle,
               ),
             ),
         ].divide(const SizedBox(height: 4.0)),

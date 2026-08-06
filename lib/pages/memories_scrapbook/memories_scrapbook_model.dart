@@ -16,7 +16,7 @@ class MemoriesScrapbookModel extends FlutterFlowModel<MemoriesScrapbookWidget> {
 
   String? location;
 
-  String? albumId = 'All';
+  String? category = 'All';
 
   String? error;
 

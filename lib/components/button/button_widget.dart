@@ -341,7 +341,7 @@ class _ButtonWidgetState extends State<ButtonWidget> {
                                 } else if (widget.variant == 'ghost') {
                                   return FlutterFlowTheme.of(context).primary;
                                 } else if (widget.variant == 'destructive') {
-                                  return FlutterFlowTheme.of(context).error;
+                                  return FlutterFlowTheme.of(context).onError;
                                 } else {
                                   return FlutterFlowTheme.of(context).onPrimary;
                                 }

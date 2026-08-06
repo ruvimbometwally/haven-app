@@ -8,22 +8,14 @@ class SettingsGroup2Model extends FlutterFlowModel<SettingsGroup2Widget> {
 
   // Model for SettingsTile.
   late SettingsTileModel settingsTileModel1;
-  // Model for SettingsTile.
-  late SettingsTileModel settingsTileModel2;
-  // Model for SettingsTile.
-  late SettingsTileModel settingsTileModel3;
 
   @override
   void initState(BuildContext context) {
     settingsTileModel1 = createModel(context, () => SettingsTileModel());
-    settingsTileModel2 = createModel(context, () => SettingsTileModel());
-    settingsTileModel3 = createModel(context, () => SettingsTileModel());
   }
 
   @override
   void dispose() {
     settingsTileModel1.dispose();
-    settingsTileModel2.dispose();
-    settingsTileModel3.dispose();
   }
 }

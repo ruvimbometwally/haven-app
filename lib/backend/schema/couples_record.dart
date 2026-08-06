@@ -51,6 +51,16 @@ class CouplesRecord extends FirestoreRecord {
   List<dynamic> get importantDates => _importantDates ?? const [];
   bool hasImportantDates() => _importantDates != null;
 
+  // "photo_url" field.
+  String? _photoUrl;
+  String get photoUrl => _photoUrl ?? '';
+  bool hasPhotoUrl() => _photoUrl != null;
+
+  // "is_premium" field.
+  bool? _isPremium;
+  bool get isPremium => _isPremium ?? false;
+  bool hasIsPremium() => _isPremium != null;
+
   void _initializeFields() {
     _relationshipStartDate =
         snapshotData['relationship_start_date'] is DateTime
@@ -62,6 +72,8 @@ class CouplesRecord extends FirestoreRecord {
     _createdAt = snapshotData['created_at'] as DateTime?;
     _userRefs = getDataList(snapshotData['user_refs']);
     _importantDates = snapshotData['important_dates'] as List<dynamic>?;
+    _photoUrl = snapshotData['photo_url'] as String?;
+    _isPremium = snapshotData['is_premium'] as bool?;
   }
 
   static CollectionReference get collection =>
@@ -102,6 +114,8 @@ Map<String, dynamic> createCouplesRecordData({
   String? relationshipDuration,
   DateTime? anniversaryDate,
   DateTime? createdAt,
+  String? photoUrl,
+  bool? isPremium,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
@@ -109,6 +123,8 @@ Map<String, dynamic> createCouplesRecordData({
       'relationship_duration': relationshipDuration,
       'anniversary_date': anniversaryDate,
       'created_at': createdAt,
+      'photo_url': photoUrl,
+      'is_premium': isPremium,
     }.withoutNulls,
   );
 
@@ -127,7 +143,9 @@ class CouplesRecordDocumentEquality implements Equality<CouplesRecord> {
         listEquality.equals(e1?.primaryGoals, e2?.primaryGoals) &&
         e1?.createdAt == e2?.createdAt &&
         listEquality.equals(e1?.userRefs, e2?.userRefs) &&
-        listEquality.equals(e1?.importantDates, e2?.importantDates);
+        listEquality.equals(e1?.importantDates, e2?.importantDates) &&
+        e1?.photoUrl == e2?.photoUrl &&
+        e1?.isPremium == e2?.isPremium;
   }
 
   @override
@@ -138,7 +156,9 @@ class CouplesRecordDocumentEquality implements Equality<CouplesRecord> {
         e?.primaryGoals,
         e?.createdAt,
         e?.userRefs,
-        e?.importantDates
+        e?.importantDates,
+        e?.photoUrl,
+        e?.isPremium
       ]);
 
   @override

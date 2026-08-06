@@ -1,31 +1,28 @@
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'settings_tile_model.dart';
 export 'settings_tile_model.dart';
 
 class SettingsTileWidget extends StatefulWidget {
   const SettingsTileWidget({
     super.key,
-    String? tapAction,
+    this.tapAction,
     this.icon,
-    Color? iconColor,
-    String? label,
-    String? value,
-    bool? isLast,
-  })  : tapAction = tapAction ?? 'goBack',
-        iconColor = iconColor ?? const Color(0x00000000),
-        label = label ?? 'Partner Connection',
-        value = value ?? '',
-        isLast = isLast ?? false;
+    this.iconColor,
+    this.label,
+    this.value,
+    this.isLast = false,
+    this.onTap,
+  });
 
-  final String tapAction;
+  final String? tapAction;
   final Widget? icon;
-  final Color iconColor;
-  final String label;
-  final String value;
+  final Color? iconColor;
+  final String? label;
+  final String? value;
   final bool isLast;
+  final Future Function()? onTap;
 
   @override
   State<SettingsTileWidget> createState() => _SettingsTileWidgetState();
@@ -33,12 +30,6 @@ class SettingsTileWidget extends StatefulWidget {
 
 class _SettingsTileWidgetState extends State<SettingsTileWidget> {
   late SettingsTileModel _model;
-
-  @override
-  void setState(VoidCallback callback) {
-    super.setState(callback);
-    _model.onUpdate();
-  }
 
   @override
   void initState() {
@@ -49,111 +40,51 @@ class _SettingsTileWidgetState extends State<SettingsTileWidget> {
   @override
   void dispose() {
     _model.maybeDispose();
-
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          child: Padding(
+    return InkWell(
+      onTap: () async {
+        if (widget.onTap != null) {
+          await widget.onTap!();
+        } else if (widget.tapAction == 'goBack') {
+          context.safePop();
+        }
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
             padding: const EdgeInsets.all(24.0),
-            child: Container(
-              child: Row(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  widget.icon!,
-                  Expanded(
-                    flex: 1,
-                    child: Text(
-                      valueOrDefault<String>(
-                        widget.label,
-                        'Partner Connection',
-                      ),
-                      style: FlutterFlowTheme.of(context).bodyLarge.override(
-                            font: GoogleFonts.outfit(
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .bodyLarge
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyLarge
-                                  .fontStyle,
-                            ),
-                            color: FlutterFlowTheme.of(context).primaryText,
-                            letterSpacing: 0.0,
-                            fontWeight: FlutterFlowTheme.of(context)
-                                .bodyLarge
-                                .fontWeight,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .bodyLarge
-                                .fontStyle,
-                            lineHeight: 1.6,
-                          ),
-                    ),
+            child: Row(
+              children: [
+                if (widget.icon != null) widget.icon!,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    widget.label ?? 'Label',
+                    style: FlutterFlowTheme.of(context).bodyLarge,
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        widget.value,
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(
-                              font: GoogleFonts.outfit(
-                                fontWeight: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontWeight,
-                                fontStyle: FlutterFlowTheme.of(context)
-                                    .bodyMedium
-                                    .fontStyle,
-                              ),
-                              color: FlutterFlowTheme.of(context).secondaryText,
-                              letterSpacing: 0.0,
-                              fontWeight: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontWeight,
-                              fontStyle: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .fontStyle,
-                              lineHeight: 1.6,
-                            ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: FlutterFlowTheme.of(context).alternate,
-                        size: 20.0,
-                      ),
-                    ].divide(const SizedBox(width: 4.0)),
-                  ),
-                ].divide(const SizedBox(width: 16.0)),
-              ),
+                ),
+                const SizedBox(width: 16),
+                Text(
+                  widget.value ?? '',
+                  style: FlutterFlowTheme.of(context).bodyMedium,
+                ),
+                const Icon(Icons.chevron_right_rounded),
+              ],
             ),
           ),
-        ),
-        if (valueOrDefault<bool>(
-          valueOrDefault<bool>(
-            widget.isLast,
-            false,
-          )
-              ? false
-              : true,
-          true,
-        ))
-          Divider(
-            height: 16.0,
-            thickness: 0.5,
-            indent: 56.0,
-            endIndent: 0.0,
-            color: FlutterFlowTheme.of(context).alternate,
-          ),
-      ],
+          if (!widget.isLast)
+            const Divider(
+              height: 1,
+              thickness: 1,
+              indent: 56,
+            ),
+        ],
+      ),
     );
   }
 }

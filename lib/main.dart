@@ -9,6 +9,9 @@ import 'auth/firebase_auth/auth_util.dart';
 import 'backend/firebase/firebase_config.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import 'flutter_flow/flutter_flow_util.dart';
+import 'auth/firebase_auth/subscription_manager.dart';
+import 'auth/firebase_auth/notification_manager.dart';
+import 'index.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +21,10 @@ void main() async {
   await initFirebase();
 
   await FlutterFlowTheme.initialize();
+
+  await subscriptionManager.initialize();
+
+  // await luvNotifications.initialize();
 
   final appState = FFAppState(); // Initialize FFAppState
   await appState.initializePersistedState();
@@ -39,7 +46,7 @@ class MyApp extends StatefulWidget {
       context.findAncestorStateOfType<_MyAppState>()!;
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   ThemeMode _themeMode = FlutterFlowTheme.themeMode;
 
   late AppStateNotifier _appStateNotifier;
@@ -64,10 +71,11 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _appStateNotifier = AppStateNotifier.instance;
     _router = createRouter(_appStateNotifier);
-    userStream = havenFirebaseUserStream()
+    userStream = myLuvFirebaseUserStream()
       ..listen((user) {
         _appStateNotifier.update(user);
       });
@@ -80,9 +88,17 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     authUserSub.cancel();
 
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      FFAppState().isAppUnlocked = false;
+    }
   }
 
   void setThemeMode(ThemeMode mode) => safeSetState(() {
@@ -90,11 +106,19 @@ class _MyAppState extends State<MyApp> {
         FlutterFlowTheme.saveThemeMode(mode);
       });
 
+  void setThemeVariant(String variant, {ThemeMode? mode}) => safeSetState(() {
+        FlutterFlowTheme.saveThemeVariant(variant);
+        if (mode != null) {
+          _themeMode = mode;
+          FlutterFlowTheme.saveThemeMode(mode);
+        }
+      });
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'Haven',
+      title: 'MyLuv',
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -111,6 +135,19 @@ class _MyAppState extends State<MyApp> {
       ),
       themeMode: _themeMode,
       routerConfig: _router,
+      builder: (context, child) {
+        return Consumer<FFAppState>(
+          builder: (context, appState, _) {
+            if (appState.isPasscodeEnabled && !appState.isAppUnlocked) {
+              return AppPasscodeWidget(
+                mode: AppPasscodeMode.verify,
+                onSuccess: () => appState.isAppUnlocked = true,
+              );
+            }
+            return child!;
+          },
+        );
+      },
     );
   }
 }

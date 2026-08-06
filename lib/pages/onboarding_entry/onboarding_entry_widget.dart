@@ -41,22 +41,30 @@ class _OnboardingEntryWidgetState extends State<OnboardingEntryWidget> {
             UsersRecord.collection.doc(currentUserUid));
 
         if (userDoc.partnerId.isEmpty) {
-          context.goNamed(PartnerConnectionWidget.routeName);
+          if (mounted) {
+            context.goNamed(PartnerConnectionWidget.routeName);
+          }
           return;
         }
 
         if (userDoc.coupleRef == null) {
           // Partner hasn't connected back yet
-          context.goNamed(PartnerConnectionWidget.routeName);
+          if (mounted) {
+            context.goNamed(PartnerConnectionWidget.routeName);
+          }
           return;
         }
 
         final coupleDoc =
             await CouplesRecord.getDocumentOnce(userDoc.coupleRef!);
         if (coupleDoc.relationshipDuration.isEmpty) {
-          context.goNamed(RelationshipSetupWidget.routeName);
+          if (mounted) {
+            context.goNamed(RelationshipSetupWidget.routeName);
+          }
         } else {
-          context.goNamed(HomeDashboardWidget.routeName);
+          if (mounted) {
+            context.goNamed(HomeDashboardWidget.routeName);
+          }
         }
       } else {
         setState(() {
@@ -104,7 +112,7 @@ class _OnboardingEntryWidgetState extends State<OnboardingEntryWidget> {
                 alignment: const AlignmentDirectional(-1.0, -1.0),
                 children: [
                   SingleChildScrollView(
-                    primary: false,
+                    physics: const AlwaysScrollableScrollPhysics(),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.start,
@@ -115,7 +123,7 @@ class _OnboardingEntryWidgetState extends State<OnboardingEntryWidget> {
                           updateCallback: () => safeSetState(() {}),
                           child: const OnboardingPageWidget(
                             imageDesc:
-                                'https://dimg.dreamflow.cloud/v1/image/a%20cozy%20minimalist%20living%20room%20with%20warm%20sunlight%20and%20plants',
+                                'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/onBoarding_page.png?alt=media&token=31b6851f-185d-4404-94c8-2b72cdb9b524',
                             title:
                                 'Welcome to your private relationship space.',
                             subtitle:
@@ -123,153 +131,153 @@ class _OnboardingEntryWidgetState extends State<OnboardingEntryWidget> {
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(
-                              24.0, 0.0, 24.0, 0.0),
-                          child: Padding(
-                            padding: const EdgeInsets.all(24.0),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment:
-                                  MainAxisAlignment.start,
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.stretch,
-                              children: [
-                                wrapWithModel(
-                                  model: _model.progressDotsModel,
-                                  updateCallback: () =>
-                                      safeSetState(() {}),
-                                  child: const ProgressDotsWidget(
-                                    activeIndex: 0,
-                                  ),
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment:
+                                MainAxisAlignment.start,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.stretch,
+                            children: [
+                              wrapWithModel(
+                                model: _model.progressDotsModel,
+                                updateCallback: () =>
+                                    safeSetState(() {}),
+                                child: const ProgressDotsWidget(
+                                  activeIndex: 0,
                                 ),
-                                Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.start,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'Grow intentionally every day',
-                                      textAlign: TextAlign.center,
-                                      style: FlutterFlowTheme.of(
-                                              context)
-                                          .labelMedium
-                                          .override(
-                                            font: GoogleFonts.outfit(
-                                              fontWeight:
-                                                  FontWeight.w500,
-                                            ),
-                                            color: FlutterFlowTheme.of(
-                                                    context)
-                                                .secondaryText,
-                                            letterSpacing: 0.0,
+                              ),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.start,
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Grow intentionally every day',
+                                    textAlign: TextAlign.center,
+                                    style: FlutterFlowTheme.of(
+                                            context)
+                                        .labelMedium
+                                        .override(
+                                          font: GoogleFonts.outfit(
+                                            fontWeight:
+                                                FontWeight.w500,
                                           ),
-                                    ),
-                                    InkWell(
-                                      splashColor: Colors.transparent,
-                                      focusColor: Colors.transparent,
-                                      hoverColor: Colors.transparent,
-                                      highlightColor:
-                                          Colors.transparent,
-                                      onTap: () async {
-                                        context.goNamed(
-                                            CreateAccountWidget
-                                                .routeName);
-                                      },
-                                      child: wrapWithModel(
-                                        model: _model.buttonModel1,
-                                        updateCallback: () =>
-                                            safeSetState(() {}),
-                                        child: const ButtonWidget(
-                                          iconPresent: false,
-                                          iconEndPresent: false,
-                                          content: 'Create Account',
-                                          variant: 'primary',
-                                          size: 'large',
-                                          fullWidth: false,
-                                          loading: false,
-                                          disabled: false,
+                                          color: FlutterFlowTheme.of(
+                                                  context)
+                                              .secondaryText,
+                                          letterSpacing: 0.0,
                                         ),
+                                  ),
+                                  InkWell(
+                                    splashColor: Colors.transparent,
+                                    focusColor: Colors.transparent,
+                                    hoverColor: Colors.transparent,
+                                    highlightColor:
+                                        Colors.transparent,
+                                    onTap: () async {
+                                      context.pushNamed(
+                                          CreateAccountWidget
+                                              .routeName);
+                                    },
+                                    child: wrapWithModel(
+                                      model: _model.buttonModel1,
+                                      updateCallback: () =>
+                                          safeSetState(() {}),
+                                      child: const ButtonWidget(
+                                        iconPresent: false,
+                                        iconEndPresent: false,
+                                        content: 'Create Account',
+                                        variant: 'primary',
+                                        size: 'large',
+                                        fullWidth: false,
+                                        loading: false,
+                                        disabled: false,
                                       ),
                                     ),
-                                    InkWell(
-                                      splashColor: Colors.transparent,
-                                      focusColor: Colors.transparent,
-                                      hoverColor: Colors.transparent,
-                                      highlightColor:
-                                          Colors.transparent,
-                                      onTap: () async {
-                                        context.pushNamed(
-                                            LoginWidget.routeName);
-                                      },
-                                      child: wrapWithModel(
-                                        model: _model.buttonModel2,
-                                        updateCallback: () =>
-                                            safeSetState(() {}),
-                                        child: const ButtonWidget(
-                                          iconPresent: false,
-                                          iconEndPresent: false,
-                                          content: 'Login',
-                                          variant: 'outline',
-                                          size: 'large',
-                                          fullWidth: false,
-                                          loading: false,
-                                          disabled: false,
-                                        ),
+                                  ),
+                                  InkWell(
+                                    splashColor: Colors.transparent,
+                                    focusColor: Colors.transparent,
+                                    hoverColor: Colors.transparent,
+                                    highlightColor:
+                                        Colors.transparent,
+                                    onTap: () async {
+                                      context.pushNamed(
+                                          LoginWidget.routeName);
+                                    },
+                                    child: wrapWithModel(
+                                      model: _model.buttonModel2,
+                                      updateCallback: () =>
+                                          safeSetState(() {}),
+                                      child: const ButtonWidget(
+                                        iconPresent: false,
+                                        iconEndPresent: false,
+                                        content: 'Login',
+                                        variant: 'outline',
+                                        size: 'large',
+                                        fullWidth: false,
+                                        loading: false,
+                                        disabled: false,
                                       ),
                                     ),
-                                  ].divide(const SizedBox(height: 16.0)),
-                                ),
-                              ].divide(const SizedBox(height: 24.0)),
-                            ),
+                                  ),
+                                ].divide(const SizedBox(height: 16.0)),
+                              ),
+                            ].divide(const SizedBox(height: 24.0)),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Align(
-                    alignment: const AlignmentDirectional(1.0, -1.0),
-                    child: Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Opacity(
-                            opacity: 0.8,
-                            child: Text(
-                              'OurLuv',
-                              style: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .override(
-                                    font: GoogleFonts.outfit(
+                  IgnorePointer(
+                    child: Align(
+                      alignment: const AlignmentDirectional(1.0, -1.0),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                            0.0, 48.0, 24.0, 0.0),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Opacity(
+                              opacity: 0.8,
+                              child: Text(
+                                'MyLuv',
+                                style: FlutterFlowTheme.of(context)
+                                    .bodyMedium
+                                    .override(
+                                      font: GoogleFonts.outfit(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                      color: FlutterFlowTheme.of(context)
+                                          .primary,
+                                      fontSize: 28.0,
+                                      letterSpacing: 0.0,
                                       fontWeight: FontWeight.w800,
-                                      fontStyle:
-                                          FlutterFlowTheme.of(context)
-                                              .bodyMedium
-                                              .fontStyle,
+                                      lineHeight: 1.6,
                                     ),
-                                    color: FlutterFlowTheme.of(context)
-                                        .primary,
-                                    fontSize: 24.0,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FontWeight.w800,
-                                    fontStyle:
-                                        FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                    lineHeight: 1.6,
-                                  ),
+                              ),
                             ),
-                          ),
-                          Icon(
-                            Icons.favorite_rounded,
-                            color: FlutterFlowTheme.of(context).primary,
-                            size: 18.0,
-                          ),
-                        ].divide(const SizedBox(width: 4.0)),
+                            Container(
+                              width: 44.0,
+                              height: 44.0,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(22.0),
+                                child: Image.network(
+                                  'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/MyLuv_logo_final.png?alt=media&token=3cd7dab2-b9c6-495d-997e-247e9c0dc552',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                          ].divide(const SizedBox(width: 8.0)),
+                        ),
                       ),
                     ),
                   ),

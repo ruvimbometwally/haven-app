@@ -21,11 +21,11 @@ class MemoriesRecord extends FirestoreRecord {
   bool hasTitle() => _title != null;
 
   // "date" field.
-  String? _date;
-  String get date => _date ?? '';
+  DateTime? _date;
+  DateTime? get date => _date;
   bool hasDate() => _date != null;
 
-  // "imageUrl" field.
+  // "image_url" field.
   String? _imageUrl;
   String get imageUrl => _imageUrl ?? '';
   bool hasImageUrl() => _imageUrl != null;
@@ -40,18 +40,24 @@ class MemoriesRecord extends FirestoreRecord {
   String get location => _location ?? '';
   bool hasLocation() => _location != null;
 
-  // "albumId" field.
-  String? _albumId;
-  String get albumId => _albumId ?? '';
-  bool hasAlbumId() => _albumId != null;
+  // "couple_ref" field.
+  DocumentReference? _coupleRef;
+  DocumentReference? get coupleRef => _coupleRef;
+  bool hasCoupleRef() => _coupleRef != null;
+
+  // "category" field.
+  String? _category;
+  String get category => _category ?? '';
+  bool hasCategory() => _category != null;
 
   void _initializeFields() {
     _title = snapshotData['title'] as String?;
-    _date = snapshotData['date'] as String?;
-    _imageUrl = snapshotData['imageUrl'] as String?;
+    _date = snapshotData['date'] as DateTime?;
+    _imageUrl = snapshotData['image_url'] as String?;
     _caption = snapshotData['caption'] as String?;
     _location = snapshotData['location'] as String?;
-    _albumId = snapshotData['albumId'] as String?;
+    _coupleRef = snapshotData['couple_ref'] as DocumentReference?;
+    _category = snapshotData['category'] as String?;
   }
 
   static CollectionReference get collection =>
@@ -90,20 +96,22 @@ class MemoriesRecord extends FirestoreRecord {
 
 Map<String, dynamic> createMemoriesRecordData({
   String? title,
-  String? date,
+  DateTime? date,
   String? imageUrl,
   String? caption,
   String? location,
-  String? albumId,
+  DocumentReference? coupleRef,
+  String? category,
 }) {
   final firestoreData = mapToFirestore(
     <String, dynamic>{
       'title': title,
       'date': date,
-      'imageUrl': imageUrl,
+      'image_url': imageUrl,
       'caption': caption,
       'location': location,
-      'albumId': albumId,
+      'couple_ref': coupleRef,
+      'category': category,
     }.withoutNulls,
   );
 
@@ -120,12 +128,20 @@ class MemoriesRecordDocumentEquality implements Equality<MemoriesRecord> {
         e1?.imageUrl == e2?.imageUrl &&
         e1?.caption == e2?.caption &&
         e1?.location == e2?.location &&
-        e1?.albumId == e2?.albumId;
+        e1?.coupleRef == e2?.coupleRef &&
+        e1?.category == e2?.category;
   }
 
   @override
-  int hash(MemoriesRecord? e) => const ListEquality().hash(
-      [e?.title, e?.date, e?.imageUrl, e?.caption, e?.location, e?.albumId]);
+  int hash(MemoriesRecord? e) => const ListEquality().hash([
+        e?.title,
+        e?.date,
+        e?.imageUrl,
+        e?.caption,
+        e?.location,
+        e?.coupleRef,
+        e?.category
+      ]);
 
   @override
   bool isValidKey(Object? o) => o is MemoriesRecord;

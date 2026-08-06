@@ -1,10 +1,10 @@
+import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/appreciation_card/appreciation_card_widget.dart';
 import '/components/bottom_nav/bottom_nav_widget.dart';
 import '/components/button/button_widget.dart';
 import '/components/journal_entry/journal_entry_widget.dart';
 import '/components/side_nav/side_nav_widget.dart';
-import '/components/text_field/text_field_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -42,43 +42,98 @@ class _AppreciationJournalWidgetState extends State<AppreciationJournalWidget> {
     super.dispose();
   }
 
+  Future<void> _sendAppreciation(DocumentReference? coupleRef) async {
+    if (coupleRef == null) return;
+    
+    final controller = TextEditingController();
+    final response = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send Appreciation'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'Your message...'),
+          maxLines: 3,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send')),
+        ],
+      ),
+    );
+
+    if (response == true && controller.text.isNotEmpty) {
+      await AppreciationsRecord.collection.add(createAppreciationsRecordData(
+        senderId: currentUserUid,
+        message: controller.text.trim(),
+        category: 'Gratitude',
+        toneColor: '#4B39EF',
+        coupleRef: coupleRef,
+        createdAt: getCurrentTimestamp,
+      ));
+    }
+  }
+
+  Future<void> _newJournalEntry(DocumentReference? coupleRef) async {
+    if (coupleRef == null) return;
+
+    final titleController = TextEditingController();
+    final contentController = TextEditingController();
+
+    final response = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('New Journal Entry'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: titleController, decoration: const InputDecoration(hintText: 'Title')),
+            const SizedBox(height: 12),
+            TextField(controller: contentController, decoration: const InputDecoration(hintText: 'Your reflection...'), maxLines: 5),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+        ],
+      ),
+    );
+
+    if (response == true && titleController.text.isNotEmpty) {
+      await JournalEntriesRecord.collection.add(createJournalEntriesRecordData(
+        title: titleController.text.trim(),
+        content: contentController.text.trim(),
+        authorId: currentUserUid,
+        coupleRef: coupleRef,
+        createdAt: getCurrentTimestamp,
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<AppreciationsRecord>>(
-      stream: queryAppreciationsRecord(),
-      builder: (context, snapshot) {
-        // Customize what your widget looks like when it's loading.
-        if (!snapshot.hasData) {
-          return Scaffold(
-            backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-            body: const Center(
-              child: SizedBox(
-                width: 50,
-                height: 50,
-                child: CircularProgressIndicator(),
-              ),
-            ),
-          );
-        }
+    return GestureDetector(
+      onTap: () {
+        FocusScope.of(context).unfocus();
+        FocusManager.instance.primaryFocus?.unfocus();
+      },
+      child: Scaffold(
+        key: scaffoldKey,
+        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        drawer: const SideNavWidget(
+          selectedPage: 'AppreciationJournal',
+        ),
+        bottomNavigationBar: wrapWithModel(
+          model: _model.bottomNavModel,
+          updateCallback: () => safeSetState(() {}),
+          child: const BottomNavWidget(),
+        ),
+        body: AuthUserStreamWidget(
+          builder: (context) {
+            final coupleRef = currentUserDocument?.coupleRef;
 
-        return GestureDetector(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
-          child: Scaffold(
-            key: scaffoldKey,
-            backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-            drawer: const SideNavWidget(
-              selectedPage: 'AppreciationJournal',
-            ),
-            bottomNavigationBar: wrapWithModel(
-              model: _model.bottomNavModel,
-              updateCallback: () => safeSetState(() {}),
-              child: const BottomNavWidget(),
-            ),
-            body: SafeArea(
-              top: false,
+            return SafeArea(
+              top: true,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -134,794 +189,151 @@ class _AppreciationJournalWidgetState extends State<AppreciationJournalWidget> {
                                         ),
                                   ),
                                   Text(
-                                    'Small notes of love and shared reflections.',
+                                    'Small notes of love.',
                                     style: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .override(
-                                          font: GoogleFonts.outfit(
-                                            fontWeight:
-                                                FlutterFlowTheme.of(
-                                                        context)
-                                                    .bodyMedium
-                                                    .fontWeight,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(
-                                                        context)
-                                                    .bodyMedium
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(
-                                                  context)
-                                              .secondaryText,
-                                          letterSpacing: 0.0,
-                                          lineHeight: 1.6,
-                                        ),
+                                        .bodyMedium,
                                   ),
-                                ].divide(const SizedBox(height: 4.0)),
+                                ],
                               ),
                             ],
-                          ),
-                          FlutterFlowIconButton(
-                            borderRadius: 8.0,
-                            buttonSize: 40.0,
-                            fillColor: Colors.transparent,
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              size: 24.0,
-                            ),
-                            onPressed: () async {
-                              context.pop();
-                            },
                           ),
                         ],
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                          24.0, 0.0, 24.0, 24.0),
-                      child: StreamBuilder<List<JournalEntriesRecord>>(
-                        stream: queryJournalEntriesRecord(),
-                        builder: (context, snapshot) {
-                          // Customize what your widget looks like when it's loading.
-                          if (!snapshot.hasData) {
-                            return const Center(
-                              child: SizedBox(
-                                width: 50,
-                                height: 50,
-                                child: CircularProgressIndicator(),
-                              ),
-                            );
-                          }
-                          List<JournalEntriesRecord>
-                              columnPaddingJournalEntriesRecordList =
-                              snapshot.data!;
-
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        'Send Appreciation',
-                                        style: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .override(
-                                              font: GoogleFonts
-                                                  .plusJakartaSans(
-                                                fontWeight: FontWeight.bold,
-                                                fontStyle: FlutterFlowTheme.of(
-                                                        context)
-                                                    .titleMedium
-                                                    .fontStyle,
-                                              ),
-                                              letterSpacing: 0.0,
-                                              fontWeight: FontWeight.bold,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontStyle,
-                                              lineHeight: 1.4,
-                                            ),
-                                      ),
-                                      Text(
-                                        'View All',
-                                        style: FlutterFlowTheme.of(context)
-                                            .labelLarge
-                                            .override(
-                                              font: GoogleFonts.outfit(
-                                                fontWeight: FlutterFlowTheme.of(
-                                                        context)
-                                                    .labelLarge
-                                                    .fontWeight,
-                                                fontStyle: FlutterFlowTheme.of(
-                                                        context)
-                                                    .labelLarge
-                                                    .fontStyle,
-                                              ),
-                                              color: FlutterFlowTheme.of(
-                                                      context)
-                                                  .primary,
-                                              letterSpacing: 0.0,
-                                              fontWeight: FlutterFlowTheme.of(
-                                                      context)
-                                                  .labelLarge
-                                                  .fontWeight,
-                                              fontStyle: FlutterFlowTheme.of(
-                                                      context)
-                                                  .labelLarge
-                                                  .fontStyle,
-                                              lineHeight: 1.3,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.start,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        InkWell(
-                                          splashColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          highlightColor: Colors.transparent,
-                                          onTap: () async {
-                                            _model.selectedCategory =
-                                                'Gratitude';
-                                            safeSetState(() {});
-                                          },
-                                          child: Container(
-                                            width: 140.0,
-                                            decoration: BoxDecoration(
-                                              color: FlutterFlowTheme.of(
-                                                      context)
-                                                  .secondaryBackground,
-                                              borderRadius:
-                                                  BorderRadius.circular(24.0),
-                                              shape: BoxShape.rectangle,
-                                              border: Border.all(
-                                                color: FlutterFlowTheme.of(
-                                                        context)
-                                                    .alternate,
-                                                width: 1.0,
-                                              ),
-                                            ),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.all(16.0),
-                                              child: Column(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                children: [
-                                                  const Icon(
-                                                    Icons.card_giftcard_rounded,
-                                                    size: 32.0,
-                                                  ),
-                                                  Text(
-                                                    'Digital Card',
-                                                    style: FlutterFlowTheme
-                                                            .of(context)
-                                                        .labelLarge
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(context)
-                                                                    .labelLarge
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(context)
-                                                                    .labelLarge
-                                                                    .fontStyle,
-                                                          ),
-                                                          color:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .primaryText,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .labelLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .labelLarge
-                                                                  .fontStyle,
-                                                          lineHeight: 1.3,
-                                                        ),
-                                                  ),
-                                                ].divide(const SizedBox(
-                                                    height: 8.0)),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        InkWell(
-                                          splashColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          highlightColor: Colors.transparent,
-                                          onTap: () async {
-                                            _model.selectedCategory =
-                                                'Affirmation';
-                                            safeSetState(() {});
-                                          },
-                                          child: Container(
-                                            width: 140.0,
-                                            decoration: BoxDecoration(
-                                              color: FlutterFlowTheme.of(
-                                                      context)
-                                                  .secondaryBackground,
-                                              borderRadius:
-                                                  BorderRadius.circular(24.0),
-                                              shape: BoxShape.rectangle,
-                                              border: Border.all(
-                                                color: FlutterFlowTheme.of(
-                                                        context)
-                                                    .alternate,
-                                                width: 1.0,
-                                              ),
-                                            ),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.all(16.0),
-                                              child: Column(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                children: [
-                                                  const Icon(
-                                                    Icons
-                                                        .self_improvement_rounded,
-                                                    size: 32.0,
-                                                  ),
-                                                  Text(
-                                                    'Daily Affirmation',
-                                                    style: FlutterFlowTheme
-                                                            .of(context)
-                                                        .labelLarge
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(context)
-                                                                    .labelLarge
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(context)
-                                                                    .labelLarge
-                                                                    .fontStyle,
-                                                          ),
-                                                          color:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .primaryText,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .labelLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .labelLarge
-                                                                  .fontStyle,
-                                                          lineHeight: 1.3,
-                                                        ),
-                                                  ),
-                                                ].divide(const SizedBox(
-                                                    height: 8.0)),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        InkWell(
-                                          splashColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          highlightColor: Colors.transparent,
-                                          onTap: () async {
-                                            _model.selectedCategory =
-                                                'Handwritten';
-                                            safeSetState(() {});
-                                          },
-                                          child: Container(
-                                            width: 140.0,
-                                            decoration: BoxDecoration(
-                                              color: FlutterFlowTheme.of(
-                                                      context)
-                                                  .secondaryBackground,
-                                              borderRadius:
-                                                  BorderRadius.circular(24.0),
-                                              shape: BoxShape.rectangle,
-                                              border: Border.all(
-                                                color: FlutterFlowTheme.of(
-                                                        context)
-                                                    .alternate,
-                                                width: 1.0,
-                                              ),
-                                            ),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.all(16.0),
-                                              child: Column(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.center,
-                                                children: [
-                                                  const Icon(
-                                                    Icons.help,
-                                                    size: 32.0,
-                                                  ),
-                                                  Text(
-                                                    'Handwritten',
-                                                    style: FlutterFlowTheme
-                                                            .of(context)
-                                                        .labelLarge
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(context)
-                                                                    .labelLarge
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(context)
-                                                                    .labelLarge
-                                                                    .fontStyle,
-                                                          ),
-                                                          color:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .primaryText,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .labelLarge
-                                                                  .fontWeight,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(context)
-                                                                  .labelLarge
-                                                                  .fontStyle,
-                                                          lineHeight: 1.3,
-                                                        ),
-                                                  ),
-                                                ].divide(const SizedBox(
-                                                    height: 8.0)),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ].divide(const SizedBox(width: 16.0)),
-                                    ),
-                                  ),
-                                ].divide(const SizedBox(height: 16.0)),
+                              Text('Send Appreciation', style: FlutterFlowTheme.of(context).titleMedium),
+                              ElevatedButton(
+                                onPressed: () => _sendAppreciation(coupleRef),
+                                child: const Text('Send New'),
                               ),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  wrapWithModel(
-                                    model: _model.textFieldModel,
-                                    updateCallback: () =>
-                                        safeSetState(() {}),
-                                    child: TextFieldWidget(
-                                      label: 'Your Message',
-                                      labelPresent: true,
-                                      helper: '',
-                                      helperPresent: false,
-                                      leadingIconPresent: false,
-                                      trailingIconPresent: false,
-                                      hint: 'Write something sweet...',
-                                      value: _model.draftMessage,
-                                      onChange: '',
-                                      onSubmit: '',
-                                      variant: 'outlined',
-                                      error: false,
-                                    ),
-                                  ),
-                                  if (_model.error != null &&
-                                      _model.error != '')
-                                    Text(
-                                      _model.error!,
-                                      style: FlutterFlowTheme.of(context)
-                                          .labelSmall
-                                          .override(
-                                            font: GoogleFonts.outfit(
-                                              fontWeight:
-                                                  FlutterFlowTheme.of(context)
-                                                      .labelSmall
-                                                      .fontWeight,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .labelSmall
-                                                      .fontStyle,
-                                            ),
-                                            color: FlutterFlowTheme.of(
-                                                    context)
-                                                .error,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FlutterFlowTheme.of(
-                                                    context)
-                                                .labelSmall
-                                                .fontWeight,
-                                            fontStyle: FlutterFlowTheme.of(
-                                                    context)
-                                                .labelSmall
-                                                .fontStyle,
-                                            lineHeight: 1.2,
-                                          ),
-                                    ),
-                                ].divide(const SizedBox(height: 16.0)),
-                              ),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Received Recently',
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          StreamBuilder<List<AppreciationsRecord>>(
+                            stream: coupleRef != null
+                                ? queryAppreciationsRecord(
+                                    queryBuilder: (q) => q.where('couple_ref',
+                                        isEqualTo: coupleRef),
+                                  )
+                                : Stream.value([]),
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                      ConnectionState.waiting &&
+                                  !snapshot.hasData) {
+                                return const Center(
+                                    child: CircularProgressIndicator());
+                              }
+                              final rawItems = snapshot.data ?? [];
+                              final items = List<AppreciationsRecord>.from(
+                                  rawItems)
+                                ..sort((a, b) {
+                                  final aTime = a.createdAt ?? DateTime(0);
+                                  final bTime = b.createdAt ?? DateTime(0);
+                                  return bTime.compareTo(aTime);
+                                });
+                              if (items.isEmpty) {
+                                return Center(
+                                  child: Text(
+                                    'No appreciations yet.',
                                     style: FlutterFlowTheme.of(context)
-                                        .labelLarge
-                                        .override(
-                                          font: GoogleFonts.outfit(
-                                            fontWeight: FontWeight.bold,
-                                            fontStyle:
-                                                FlutterFlowTheme.of(context)
-                                                    .labelLarge
-                                                    .fontStyle,
-                                          ),
-                                          color: FlutterFlowTheme.of(context)
-                                              .secondaryText,
-                                          letterSpacing: 0.0,
-                                          fontWeight: FontWeight.bold,
-                                          fontStyle:
-                                              FlutterFlowTheme.of(context)
-                                                  .labelLarge
-                                                  .fontStyle,
-                                          lineHeight: 1.3,
-                                        ),
+                                        .bodyMedium,
                                   ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(32.0),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        const Icon(
-                                          Icons.inbox_rounded,
-                                          size: 24.0,
-                                        ),
-                                        Text(
-                                          'Nothing here yet',
-                                          textAlign: TextAlign.center,
-                                          style: FlutterFlowTheme.of(context)
-                                              .titleSmall
-                                              .override(
-                                                font: GoogleFonts
-                                                    .plusJakartaSans(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleSmall
-                                                          .fontStyle,
-                                                ),
-                                                color: FlutterFlowTheme.of(
-                                                        context)
-                                                    .primaryText,
-                                                letterSpacing: 0.0,
-                                                fontWeight: FlutterFlowTheme.of(
-                                                        context)
-                                                    .titleSmall
-                                                    .fontWeight,
-                                                fontStyle: FlutterFlowTheme.of(
-                                                        context)
-                                                    .titleSmall
-                                                    .fontStyle,
-                                                lineHeight: 1.4,
-                                              ),
-                                        ),
-                                        Text(
-                                          'Items you add will appear here.',
-                                          textAlign: TextAlign.center,
-                                          style: FlutterFlowTheme.of(context)
-                                              .bodySmall
-                                              .override(
-                                                font: GoogleFonts.outfit(
-                                                  fontWeight:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodySmall
-                                                          .fontWeight,
-                                                  fontStyle:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodySmall
-                                                          .fontStyle,
-                                                ),
-                                                color: FlutterFlowTheme.of(
-                                                        context)
-                                                    .secondaryText,
-                                                letterSpacing: 0.0,
-                                                fontWeight: FlutterFlowTheme.of(
-                                                        context)
-                                                    .bodySmall
-                                                    .fontWeight,
-                                                fontStyle: FlutterFlowTheme.of(
-                                                        context)
-                                                    .bodySmall
-                                                    .fontStyle,
-                                                lineHeight: 1.5,
-                                              ),
-                                        ),
-                                      ].divide(const SizedBox(height: 16.0)),
-                                    ),
-                                  ),
-
-                                  // ff_lite_listview_data:${appreciations.all}
-                                  StreamBuilder<List<AppreciationsRecord>>(
-                                    stream: queryAppreciationsRecord(),
-                                    builder: (context, snapshot) {
-                                      // Customize what your widget looks like when it's loading.
-                                      if (!snapshot.hasData) {
-                                        return const Center(
-                                          child: SizedBox(
-                                            width: 50,
-                                            height: 50,
-                                            child:
-                                                CircularProgressIndicator(),
-                                          ),
-                                        );
-                                      }
-                                      List<AppreciationsRecord>
-                                          listViewAppreciationsRecordList =
-                                          snapshot.data!;
-
-                                      return Builder(
-                                        builder: (context) {
-                                          final item =
-                                              listViewAppreciationsRecordList
-                                                  .toList();
-
-                                          return ListView.builder(
-                                            padding: EdgeInsets.zero,
-                                            primary: false,
-                                            shrinkWrap: true,
-                                            scrollDirection: Axis.vertical,
-                                            itemCount: item.length,
-                                            itemBuilder:
-                                                (context, itemIndex) {
-                                              final itemItem =
-                                                  item[itemIndex];
-                                              return AppreciationCardWidget(
-                                                key: Key(
-                                                    'Key76_${itemIndex}_of_${item.length}'),
-                                                tone: colorFromCssString(
-                                                  itemItem.toneColor,
-                                                ),
-                                                category: itemItem.category,
-                                                message: itemItem.message,
-                                                sender: 'Partner',
-                                              );
-                                            },
-                                          );
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ].divide(const SizedBox(height: 16.0)),
+                                );
+                              }
+                              return ListView.builder(
+                                padding: EdgeInsets.zero,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: items.length,
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+                                  return AppreciationCardWidget(
+                                    tone: colorFromCssString(item.toneColor),
+                                    category: item.category,
+                                    message: item.message,
+                                    sender: item.senderId == currentUserUid ? 'You' : 'Partner',
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 32),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Our Journal', style: FlutterFlowTheme.of(context).titleMedium),
+                              ElevatedButton(
+                                onPressed: () => _newJournalEntry(coupleRef),
+                                child: const Text('New Entry'),
                               ),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        'Our Journal',
-                                        style: FlutterFlowTheme.of(context)
-                                            .titleMedium
-                                            .override(
-                                              font: GoogleFonts
-                                                  .plusJakartaSans(
-                                                fontWeight: FontWeight.bold,
-                                                fontStyle: FlutterFlowTheme.of(
-                                                        context)
-                                                    .titleMedium
-                                                    .fontStyle,
-                                              ),
-                                              letterSpacing: 0.0,
-                                              fontWeight: FontWeight.bold,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(context)
-                                                      .titleMedium
-                                                      .fontStyle,
-                                              lineHeight: 1.4,
-                                            ),
-                                      ),
-                                      InkWell(
-                                        splashColor: Colors.transparent,
-                                        focusColor: Colors.transparent,
-                                        hoverColor: Colors.transparent,
-                                        highlightColor: Colors.transparent,
-                                        onTap: () async {
-                                          _model.isJournal = true;
-                                          safeSetState(() {});
-                                        },
-                                        child: wrapWithModel(
-                                          model: _model.buttonModel,
-                                          updateCallback: () =>
-                                              safeSetState(() {}),
-                                          child: ButtonWidget(
-                                            icon: Icon(
-                                              Icons.edit_note_rounded,
-                                              color: FlutterFlowTheme.of(
-                                                      context)
-                                                  .primaryText,
-                                              size: 24.0,
-                                            ),
-                                            iconPresent: true,
-                                            iconEndPresent: false,
-                                            content: 'New Entry',
-                                            variant: 'ghost',
-                                            size: 'small',
-                                            fullWidth: false,
-                                            loading: false,
-                                            disabled: false,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          StreamBuilder<List<JournalEntriesRecord>>(
+                            stream: coupleRef != null
+                                ? queryJournalEntriesRecord(
+                                    queryBuilder: (q) => q.where('couple_ref',
+                                        isEqualTo: coupleRef),
+                                  )
+                                : Stream.value([]),
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                      ConnectionState.waiting &&
+                                  !snapshot.hasData) {
+                                return const Center(
+                                    child: CircularProgressIndicator());
+                              }
+                              final rawItems = snapshot.data ?? [];
+                              final items = List<JournalEntriesRecord>.from(
+                                  rawItems)
+                                ..sort((a, b) {
+                                  final aTime = a.createdAt ?? DateTime(0);
+                                  final bTime = b.createdAt ?? DateTime(0);
+                                  return bTime.compareTo(aTime);
+                                });
+                              if (items.isEmpty) {
+                                return Center(
+                                  child: Text(
+                                    'No journal entries yet.',
+                                    style: FlutterFlowTheme.of(context)
+                                        .bodyMedium,
                                   ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(32.0),
-                                    child: StreamBuilder<
-                                        List<JournalEntriesRecord>>(
-                                      stream: queryJournalEntriesRecord(),
-                                      builder: (context, snapshot) {
-                                        // Customize what your widget looks like when it's loading.
-                                        if (!snapshot.hasData) {
-                                          return const Center(
-                                            child: SizedBox(
-                                              width: 50,
-                                              height: 50,
-                                              child:
-                                                  CircularProgressIndicator(),
-                                            ),
-                                          );
-                                        }
-                                        List<JournalEntriesRecord>
-                                            columnJournalEntriesRecordList =
-                                            snapshot.data!;
-
-                                        return Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: List.generate(
-                                              columnJournalEntriesRecordList
-                                                  .length, (columnIndex) {
-                                            return const Icon(
-                                              Icons.inbox_rounded,
-                                              size: 24.0,
-                                            );
-                                          }).divide(const SizedBox(
-                                              height: 16.0)),
-                                        );
-                                      },
-                                    ),
-                                  ),
-
-                                  // ff_lite_listview_data:${journal_entries.all}
-                                  StreamBuilder<List<JournalEntriesRecord>>(
-                                    stream: queryJournalEntriesRecord(),
-                                    builder: (context, snapshot) {
-                                      // Customize what your widget looks like when it's loading.
-                                      if (!snapshot.hasData) {
-                                        return const Center(
-                                          child: SizedBox(
-                                            width: 50,
-                                            height: 50,
-                                            child:
-                                                CircularProgressIndicator(),
-                                          ),
-                                        );
-                                      }
-                                      List<JournalEntriesRecord>
-                                          listViewJournalEntriesRecordList =
-                                          snapshot.data!;
-
-                                      return Builder(
-                                        builder: (context) {
-                                          final item =
-                                              listViewJournalEntriesRecordList
-                                                  .toList();
-
-                                          return ListView.builder(
-                                            padding: EdgeInsets.zero,
-                                            primary: false,
-                                            shrinkWrap: true,
-                                            scrollDirection: Axis.vertical,
-                                            itemCount: item.length,
-                                            itemBuilder:
-                                                (context, itemIndex) {
-                                              final itemItem =
-                                                  item[itemIndex];
-                                              return JournalEntryWidget(
-                                                key: Key(
-                                                    'Key109_${itemIndex}_of_${item.length}'),
-                                                date: itemItem.date,
-                                                moodIcon: Icon(
-                                                  Icons.help,
-                                                  color:
-                                                      FlutterFlowTheme.of(
-                                                              context)
-                                                          .tertiary,
-                                                  size: 18.0,
-                                                ),
-                                                title: itemItem.title,
-                                                excerpt: itemItem.content,
-                                              );
-                                            },
-                                          );
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ].divide(const SizedBox(height: 16.0)),
-                              ),
-                            ].divide(const SizedBox(height: 24.0)),
-                          );
-                        },
+                                );
+                              }
+                              return ListView.builder(
+                                padding: EdgeInsets.zero,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: items.length,
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+                                  return JournalEntryWidget(
+                                    date: item.createdAt != null ? dateTimeFormat('MMM d, yyyy', item.createdAt!) : 'Just now',
+                                    title: item.title,
+                                    excerpt: item.content,
+                                    moodIcon: const Icon(Icons.favorite, size: 18),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 80.0),
                   ],
                 ),
               ),
-            ),
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }

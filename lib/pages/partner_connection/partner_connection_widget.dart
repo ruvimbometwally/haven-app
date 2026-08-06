@@ -1,4 +1,5 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/auth/firebase_auth/notification_manager.dart';
 import '/backend/backend.dart';
 import '/components/button/button_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -106,7 +107,7 @@ class _PartnerConnectionWidgetState extends State<PartnerConnectionWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final String myInviteCode = currentUserDocument?.inviteCode ?? 'HAVEN-CODE';
+    final String myInviteCode = currentUserDocument?.inviteCode ?? 'MYLUV-CODE';
     final bool isWaitingForPartner =
         (currentUserDocument?.partnerId.isNotEmpty ?? false) &&
             currentUserDocument?.coupleRef == null;
@@ -366,7 +367,7 @@ class _PartnerConnectionWidgetState extends State<PartnerConnectionWidget> {
                                     highlightColor: Colors.transparent,
                                     onTap: () async {
                                       await Share.share(
-                                          'Connect with me on OurLuv! My unique partner code is: $myInviteCode');
+                                          'Connect with me on MyLuv! My unique partner code is: $myInviteCode');
                                     },
                                     child: wrapWithModel(
                                       model: _model.buttonModel1,
@@ -592,6 +593,16 @@ class _PartnerConnectionWidgetState extends State<PartnerConnectionWidget> {
                                               'partnerId': partner.uid,
                                               'connection_status': 'paired',
                                             });
+
+                                            // Notify partner about the connection attempt
+                                            /*
+                                            await luvNotifications.triggerNotification(
+                                              recipientUid: partner.uid,
+                                              title: 'Connection Request',
+                                              body: '${currentUserDisplayName.split(' ').first} wants to connect with you!',
+                                              data: {'type': 'connection'},
+                                            );
+                                            */
 
                                             // Now try to establish the mutual connection/couple record
                                             await _establishMutualConnection();

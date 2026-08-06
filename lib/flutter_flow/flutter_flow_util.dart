@@ -275,6 +275,10 @@ extension StringDocRef on String {
 void setDarkModeSetting(BuildContext context, ThemeMode themeMode) =>
     MyApp.of(context).setThemeMode(themeMode);
 
+void setThemeVariantSetting(BuildContext context, String variant,
+        {ThemeMode? mode}) =>
+    MyApp.of(context).setThemeVariant(variant, mode: mode);
+
 void showSnackbar(
   BuildContext context,
   String message, {

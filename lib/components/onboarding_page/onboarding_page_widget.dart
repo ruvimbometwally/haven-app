@@ -13,7 +13,7 @@ class OnboardingPageWidget extends StatefulWidget {
     String? title,
     String? subtitle,
   })  : imageDesc = imageDesc ??
-            'https://dimg.dreamflow.cloud/v1/image/a%20cozy%20minimalist%20living%20room%20with%20warm%20sunlight%20and%20plants',
+            'https://firebasestorage.googleapis.com/v0/b/haven-ut6jze.firebasestorage.app/o/onBoardingEntry.png?alt=media&token=c08dd24a-45ff-4643-926d-ef80ec97a443',
         title = title ?? 'Welcome to your private relationship space.',
         subtitle = subtitle ??
             'A digital home designed exclusively for the two of you.';
@@ -61,7 +61,7 @@ class _OnboardingPageWidgetState extends State<OnboardingPageWidget> {
             bottomRight: Radius.circular(40.0),
           ),
           child: Container(
-            height: 480.0,
+            height: 320.0,
             decoration: const BoxDecoration(
               borderRadius: BorderRadius.only(
                 bottomLeft: Radius.circular(40.0),
@@ -94,18 +94,18 @@ class _OnboardingPageWidgetState extends State<OnboardingPageWidget> {
                   'Welcome to your private relationship space.',
                 ),
                 textAlign: TextAlign.center,
-                style: FlutterFlowTheme.of(context).headlineLarge.override(
+                style: FlutterFlowTheme.of(context).headlineMedium.override(
                       font: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.bold,
                         fontStyle: FlutterFlowTheme.of(context)
-                            .headlineLarge
+                            .headlineMedium
                             .fontStyle,
                       ),
                       color: FlutterFlowTheme.of(context).primaryText,
                       letterSpacing: 0.0,
                       fontWeight: FontWeight.bold,
                       fontStyle:
-                          FlutterFlowTheme.of(context).headlineLarge.fontStyle,
+                          FlutterFlowTheme.of(context).headlineMedium.fontStyle,
                       lineHeight: 1.2,
                     ),
               ),
@@ -115,26 +115,26 @@ class _OnboardingPageWidgetState extends State<OnboardingPageWidget> {
                   'A digital home designed exclusively for the two of you.',
                 ),
                 textAlign: TextAlign.center,
-                style: FlutterFlowTheme.of(context).bodyLarge.override(
+                style: FlutterFlowTheme.of(context).bodyMedium.override(
                       font: GoogleFonts.outfit(
                         fontWeight:
-                            FlutterFlowTheme.of(context).bodyLarge.fontWeight,
+                            FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                         fontStyle:
-                            FlutterFlowTheme.of(context).bodyLarge.fontStyle,
+                            FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                       ),
                       color: FlutterFlowTheme.of(context).secondaryText,
                       letterSpacing: 0.0,
                       fontWeight:
-                          FlutterFlowTheme.of(context).bodyLarge.fontWeight,
+                          FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                       fontStyle:
-                          FlutterFlowTheme.of(context).bodyLarge.fontStyle,
+                          FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                       lineHeight: 1.6,
                     ),
               ),
             ].divide(const SizedBox(height: 16.0)),
           ),
         ),
-      ].divide(const SizedBox(height: 32.0)),
+      ].divide(const SizedBox(height: 16.0)),
     );
   }
 }

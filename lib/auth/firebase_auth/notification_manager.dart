@@ -1,0 +1,240 @@
+import 'dart:io';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    as notifications;
+import 'package:flutter/foundation.dart';
+import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
+import '/auth/firebase_auth/auth_util.dart';
+import '/backend/backend.dart';
+
+class NotificationManager {
+  static final NotificationManager _instance = NotificationManager._internal();
+  factory NotificationManager() => _instance;
+  NotificationManager._internal();
+
+  final FirebaseMessaging _fcm = FirebaseMessaging.instance;
+  final notifications.FlutterLocalNotificationsPlugin _localNotifications =
+      notifications.FlutterLocalNotificationsPlugin();
+
+  bool _isInitialized = false;
+
+  Future<void> initialize() async {
+    if (_isInitialized) return;
+
+    if (kIsWeb) return;
+
+    // 1. Initialize Timezones (for scheduling)
+    tz.initializeTimeZones();
+
+    // 2. Request Permissions (iOS)
+    await _fcm.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    // 3. Initialize Local Notifications (for foreground & scheduling)
+    const androidSettings =
+        notifications.AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosSettings = notifications.DarwinInitializationSettings();
+    const initSettings = notifications.InitializationSettings(
+      android: androidSettings,
+      iOS: iosSettings,
+    );
+
+    await _localNotifications.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: (details) {
+        // Handle notification tap
+      },
+    );
+
+    // 4. Listen for Token Refreshes
+    _fcm.onTokenRefresh.listen(_saveTokenToFirestore);
+
+    // 5. Handle Foreground Messages
+    FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+
+    // 6. Save Initial Token
+    final token = await _fcm.getToken();
+    if (token != null) {
+      await _saveTokenToFirestore(token);
+    }
+
+    _isInitialized = true;
+  }
+
+  Future<void> _saveTokenToFirestore(String token) async {
+    if (!loggedIn || currentUserReference == null) return;
+
+    await currentUserReference!.update({'fcm_token': token});
+    debugPrint('FCM Token saved: $token');
+  }
+
+  void _handleForegroundMessage(RemoteMessage message) {
+    RemoteNotification? notification = message.notification;
+    AndroidNotification? android = message.notification?.android;
+
+    if (notification != null) {
+      _localNotifications.show(
+        id: notification.hashCode,
+        title: notification.title,
+        body: notification.body,
+        notificationDetails: notifications.NotificationDetails(
+          android: notifications.AndroidNotificationDetails(
+            'high_importance_channel',
+            'High Importance Notifications',
+            importance: notifications.Importance.max,
+            priority: notifications.Priority.high,
+            icon: android?.smallIcon,
+          ),
+          iOS: const notifications.DarwinNotificationDetails(),
+        ),
+      );
+    }
+  }
+
+  /// Schedules a local notification for an event
+  Future<void> scheduleEventReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime scheduledDate,
+  }) async {
+    if (scheduledDate.isBefore(DateTime.now())) return;
+
+    await _localNotifications.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: tz.TZDateTime.from(scheduledDate, tz.local),
+      notificationDetails: const notifications.NotificationDetails(
+        android: notifications.AndroidNotificationDetails(
+          'event_reminders',
+          'Event Reminders',
+          importance: notifications.Importance.high,
+          priority: notifications.Priority.high,
+        ),
+        iOS: notifications.DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: notifications.AndroidScheduleMode.exactAllowWhileIdle,
+    );
+    debugPrint('Scheduled reminder for $title at $scheduledDate');
+  }
+
+  Future<void> cancelReminder(int id) async {
+    if (kIsWeb) return;
+    await _localNotifications.cancel(id: id);
+  }
+
+  Future<void> syncEventReminders(List<EventsRecord> events) async {
+    if (kIsWeb) return;
+
+    // Clear all existing reminders to avoid duplicates
+    await _localNotifications.cancelAll();
+
+    final now = DateTime.now();
+    for (var event in events) {
+      if (event.startTime == null) continue;
+
+      // Calculate next occurrence for recurring events or just the start time
+      DateTime? nextTime;
+      if (event.repeatMode == 'None') {
+        nextTime = event.startTime;
+      } else {
+        nextTime = event.startTime;
+        while (nextTime!.isBefore(now)) {
+          if (event.repeatMode == 'Daily') {
+            nextTime = nextTime.add(const Duration(days: 1));
+          } else if (event.repeatMode == 'Weekly') {
+            nextTime = nextTime.add(const Duration(days: 7));
+          } else if (event.repeatMode == 'Monthly') {
+            nextTime = DateTime(nextTime.year, nextTime.month + 1, nextTime.day,
+                nextTime.hour, nextTime.minute);
+          } else if (event.repeatMode == 'Yearly') {
+            nextTime = DateTime(nextTime.year + 1, nextTime.month, nextTime.day,
+                nextTime.hour, nextTime.minute);
+          } else {
+            break;
+          }
+        }
+      }
+
+      if (nextTime != null && nextTime.isAfter(now)) {
+        final reminderTime = nextTime.subtract(const Duration(hours: 1));
+        if (reminderTime.isAfter(now)) {
+          await scheduleEventReminder(
+            id: event.reference.id.hashCode,
+            title: 'Upcoming Event: ${event.title}',
+            body: event.isAllDay ? 'Happening today!' : 'Starts in 1 hour',
+            scheduledDate: reminderTime,
+          );
+        }
+      }
+    }
+  }
+
+  /// Sends a request to trigger a notification via a 'notifications' collection.
+  Future<void> triggerNotification({
+    required String recipientUid,
+    required String title,
+    required String body,
+    Map<String, dynamic>? data,
+  }) async {
+    debugPrint('Triggering notification for $recipientUid: $title - $body');
+    
+    try {
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'recipient_uid': recipientUid,
+        'title': title,
+        'body': body,
+        'data': data ?? {},
+        'created_at': FieldValue.serverTimestamp(),
+        'status': 'pending', // Cloud function will update this to 'sent'
+      });
+    } catch (e) {
+      debugPrint('Error writing notification to Firestore: $e');
+    }
+  }
+
+  // Specific helpers for MyLuv
+  Future<void> notifyNewMessage(String partnerUid, String messageText) async {
+    await triggerNotification(
+      recipientUid: partnerUid,
+      title: 'New Message from ${currentUserDisplayName.split(' ').first}',
+      body: messageText,
+      data: {'type': 'chat'},
+    );
+  }
+
+  Future<void> notifyMoodUpdate(String partnerUid, String mood) async {
+    await triggerNotification(
+      recipientUid: partnerUid,
+      title: '${currentUserDisplayName.split(' ').first} updated their mood',
+      body: 'Feeling $mood',
+      data: {'type': 'mood'},
+    );
+  }
+
+  Future<void> notifyPromptAnswer(String partnerUid, String promptTitle) async {
+    await triggerNotification(
+      recipientUid: partnerUid,
+      title: '${currentUserDisplayName.split(' ').first} answered a prompt',
+      body: 'See what they said about "$promptTitle"',
+      data: {'type': 'prompt'},
+    );
+  }
+
+  Future<void> notifyNewEvent(String partnerUid, String eventTitle) async {
+    await triggerNotification(
+      recipientUid: partnerUid,
+      title: 'New Event Added',
+      body:
+          '${currentUserDisplayName.split(' ').first} added "$eventTitle" to your calendar',
+      data: {'type': 'calendar'},
+    );
+  }
+}
+
+final luvNotifications = NotificationManager();

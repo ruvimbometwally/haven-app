@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 
 class PlanningListsModel extends FlutterFlowModel<PlanningListsWidget> {
   ///  State fields for stateful widgets in this page.
+  TextEditingController? textController;
+  String? Function(BuildContext, String?)? textControllerValidator;
 
   // Model for ListCategory.
   late ListCategoryModel listCategoryModel1;
@@ -26,6 +28,7 @@ class PlanningListsModel extends FlutterFlowModel<PlanningListsWidget> {
 
   @override
   void initState(BuildContext context) {
+    textController ??= TextEditingController();
     listCategoryModel1 = createModel(context, () => ListCategoryModel());
     listCategoryModel2 = createModel(context, () => ListCategoryModel());
     listCategoryModel3 = createModel(context, () => ListCategoryModel());
@@ -37,6 +40,7 @@ class PlanningListsModel extends FlutterFlowModel<PlanningListsWidget> {
 
   @override
   void dispose() {
+    textController?.dispose();
     listCategoryModel1.dispose();
     listCategoryModel2.dispose();
     listCategoryModel3.dispose();

@@ -1,13 +1,16 @@
+import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/album_chip/album_chip_widget.dart';
+import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/components/bottom_nav4/bottom_nav4_widget.dart';
-import '/components/button/button_widget.dart';
 import '/components/memory_polaroid/memory_polaroid_widget.dart';
 import '/components/side_nav/side_nav_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/custom_functions.dart' as functions;
+import 'dart:io';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -44,6 +47,225 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
     super.dispose();
   }
 
+  Future<void> _addMemory(
+      DocumentReference? coupleRef, bool isPremium) async {
+    if (coupleRef == null) return;
+
+    if (!isPremium) {
+      final memoriesSnapshot = await MemoriesRecord.collection
+          .where('couple_ref', isEqualTo: coupleRef)
+          .get();
+      if (memoriesSnapshot.docs.length >= 4) {
+        if (mounted) {
+          await showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (context) => PremiumPaywallWidget(
+              coupleRef: coupleRef,
+              isPremium: isPremium,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo_library),
+                  title: const Text('Gallery'),
+                  onTap: () => Navigator.pop(context, ImageSource.gallery),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.camera_alt),
+                  title: const Text('Camera'),
+                  onTap: () => Navigator.pop(context, ImageSource.camera),
+                ),
+              ],
+            ));
+
+    if (source == null) return;
+
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(
+      source: source,
+      imageQuality: 80,
+    );
+
+    if (pickedFile == null) return;
+    if (!mounted) return;
+
+    final titleController = TextEditingController();
+    final captionController = TextEditingController();
+    String selectedCategory =
+        (_model.category == null || _model.category == 'All')
+            ? 'Home Life'
+            : _model.category!;
+
+    final response = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          title: const Text('Add Memory Details'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: titleController,
+                  autofocus: true,
+                  decoration: const InputDecoration(hintText: 'Title')),
+              TextField(
+                  controller: captionController,
+                  decoration:
+                      const InputDecoration(hintText: 'Caption (Optional)')),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  border: OutlineInputBorder(),
+                ),
+                items: ['Vacations', 'Anniversaries', 'Date Nights', 'Home Life']
+                    .map((cat) => DropdownMenuItem(
+                          value: cat,
+                          child: Text(cat),
+                        ))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    setModalState(() => selectedCategory = val);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Add to Scrapbook')),
+          ],
+        ),
+      ),
+    );
+
+    if (response != true || titleController.text.trim().isEmpty) return;
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Saving your memory...')),
+      );
+    }
+
+    try {
+      final storageRef = FirebaseStorage.instance.ref().child(
+          'couples/${coupleRef.id}/memories/${DateTime.now().millisecondsSinceEpoch}.jpg');
+
+      final uploadTask = storageRef.putFile(File(pickedFile.path));
+      final snapshot = await uploadTask;
+      final downloadUrl = await snapshot.ref.getDownloadURL();
+
+      await MemoriesRecord.collection.add(createMemoriesRecordData(
+        title: titleController.text.trim(),
+        caption: captionController.text.trim(),
+        imageUrl: downloadUrl,
+        date: DateTime.now(),
+        coupleRef: coupleRef,
+        category: selectedCategory,
+      ));
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Memory saved successfully!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error saving memory: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteMemory(MemoriesRecord memory) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Memory'),
+        content: const Text('Are you sure you want to delete this memory?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await memory.reference.delete();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Memory deleted')),
+        );
+      }
+    }
+  }
+
+  void _viewFullImage(String imageUrl) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.zero,
+        child: GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            width: double.infinity,
+            height: double.infinity,
+            color: Colors.black.withValues(alpha: 0.9),
+            child: Stack(
+              children: [
+                Center(
+                  child: Hero(
+                    tag: imageUrl,
+                    child: CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: IconButton(
+                        icon: const Icon(Icons.close,
+                            color: Colors.white, size: 32),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     context.watch<FFAppState>();
@@ -64,803 +286,262 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
           updateCallback: () => safeSetState(() {}),
           child: const BottomNav4Widget(),
         ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                    24.0, 24.0, 24.0, 16.0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.max,
-                          children: [
-                            FlutterFlowIconButton(
-                              borderRadius: 8.0,
-                              buttonSize: 40.0,
-                              fillColor: Colors.transparent,
-                              icon: Icon(
-                                Icons.menu_rounded,
-                                color: FlutterFlowTheme.of(context)
-                                    .onPrimaryContainer,
-                                size: 24.0,
-                              ),
-                              onPressed: () async {
-                                scaffoldKey.currentState!.openDrawer();
-                              },
-                            ),
-                            const SizedBox(width: 8.0),
-                            Text(
-                              'Our Scrapbook',
-                              style: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .override(
-                                    font: GoogleFonts.outfit(
-                                      fontWeight: FontWeight.bold,
-                                      fontStyle:
-                                          FlutterFlowTheme.of(context)
-                                              .bodyMedium
-                                              .fontStyle,
-                                    ),
-                                    color: FlutterFlowTheme.of(context)
-                                        .onPrimaryContainer,
-                                    fontSize: 32.0,
-                                    letterSpacing: 0.0,
-                                    fontWeight: FontWeight.bold,
-                                    fontStyle:
-                                        FlutterFlowTheme.of(context)
-                                            .bodyMedium
-                                            .fontStyle,
-                                    lineHeight: 1.6,
-                                  ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'Every moment with you.',
-                          style: FlutterFlowTheme.of(context)
-                              .bodySmall
-                              .override(
-                                font: GoogleFonts.outfit(
-                                  fontWeight:
-                                      FlutterFlowTheme.of(context)
-                                          .bodySmall
-                                          .fontWeight,
-                                  fontStyle:
-                                      FlutterFlowTheme.of(context)
-                                          .bodySmall
-                                          .fontStyle,
-                                ),
-                                color: FlutterFlowTheme.of(context)
-                                    .secondaryText,
-                                letterSpacing: 0.0,
-                                fontWeight:
-                                    FlutterFlowTheme.of(context)
-                                        .bodySmall
-                                        .fontWeight,
-                                fontStyle:
-                                    FlutterFlowTheme.of(context)
-                                        .bodySmall
-                                        .fontStyle,
-                                lineHeight: 1.5,
-                              ),
-                        ),
-                      ].divide(const SizedBox(height: 4.0)),
-                    ),
-                    FlutterFlowIconButton(
-                      borderRadius: 9999.0,
-                      buttonSize: 40.0,
-                      fillColor: FlutterFlowTheme.of(context)
-                          .secondaryBackground,
-                      icon: const Icon(
-                        Icons.search_rounded,
-                        size: 24.0,
-                      ),
-                      onPressed: () {
-                        print('IconButton pressed ...');
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: 60.0,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+        body: AuthUserStreamWidget(
+          builder: (context) {
+            final coupleRef = currentUserDocument?.coupleRef;
+
+            return StreamBuilder<CouplesRecord>(
+              stream: coupleRef != null
+                  ? CouplesRecord.getDocument(coupleRef)
+                  : const Stream.empty(),
+              builder: (context, coupleSnapshot) {
+                final isPremium = coupleSnapshot.data?.isPremium ?? false;
+
+                return SafeArea(
+                  top: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.max,
                     children: [
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
-                            24.0, 0.0, 24.0, 0.0),
+                            24.0, 24.0, 24.0, 16.0),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                FFAppState().activeMemoryFilter = 'All';
-                                FFAppState().update(() {});
-                              },
-                              child: wrapWithModel(
-                                model: _model.albumChipModel1,
-                                updateCallback: () => safeSetState(() {}),
-                                child: AlbumChipWidget(
-                                  active: FFAppState().activeMemoryFilter ==
-                                      'All',
-                                  label: 'All Memories',
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                FFAppState().activeMemoryFilter =
-                                    'Vacations';
-                                FFAppState().update(() {});
-                              },
-                              child: wrapWithModel(
-                                model: _model.albumChipModel2,
-                                updateCallback: () => safeSetState(() {}),
-                                child: AlbumChipWidget(
-                                  active: FFAppState().activeMemoryFilter ==
-                                      'Vacations',
-                                  label: 'Vacations',
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                FFAppState().activeMemoryFilter =
-                                    'Anniversaries';
-                                FFAppState().update(() {});
-                              },
-                              child: wrapWithModel(
-                                model: _model.albumChipModel3,
-                                updateCallback: () => safeSetState(() {}),
-                                child: AlbumChipWidget(
-                                  active: FFAppState().activeMemoryFilter ==
-                                      'Anniversaries',
-                                  label: 'Anniversaries',
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                FFAppState().activeMemoryFilter =
-                                    'Date Nights';
-                                FFAppState().update(() {});
-                              },
-                              child: wrapWithModel(
-                                model: _model.albumChipModel4,
-                                updateCallback: () => safeSetState(() {}),
-                                child: AlbumChipWidget(
-                                  active: FFAppState().activeMemoryFilter ==
-                                      'Date Nights',
-                                  label: 'Date Nights',
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                FFAppState().activeMemoryFilter =
-                                    'Home Life';
-                                FFAppState().update(() {});
-                              },
-                              child: wrapWithModel(
-                                model: _model.albumChipModel5,
-                                updateCallback: () => safeSetState(() {}),
-                                child: AlbumChipWidget(
-                                  active: FFAppState().activeMemoryFilter ==
-                                      'Home Life',
-                                  label: 'Home Life',
-                                ),
-                              ),
-                            ),
-                          ].divide(const SizedBox(width: 8.0)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  primary: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: StreamBuilder<List<MemoriesRecord>>(
-                          stream: queryMemoriesRecord(),
-                          builder: (context, snapshot) {
-                            // Customize what your widget looks like when it's loading.
-                            if (!snapshot.hasData) {
-                              return const Center(
-                                child: SizedBox(
-                                  width: 50,
-                                  height: 50,
-                                  child: CircularProgressIndicator(),
-                                ),
-                              );
-                            }
-                            List<MemoriesRecord>
-                                columnPaddingMemoriesRecordList =
-                                snapshot.data!;
-
-                            return Column(
+                            Column(
                               mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondary10,
-                                    borderRadius:
-                                        BorderRadius.circular(24.0),
-                                    shape: BoxShape.rectangle,
-                                    border: Border.all(
-                                      color: FlutterFlowTheme.of(context)
-                                          .secondary30,
-                                      width: 1.0,
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24.0),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.start,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.start,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              Icons.auto_awesome_rounded,
-                                              color: FlutterFlowTheme.of(
-                                                      context)
-                                                  .secondary,
-                                              size: 20.0,
-                                            ),
-                                            Text(
-                                              'On This Day',
-                                              style: FlutterFlowTheme.of(
-                                                      context)
-                                                  .titleMedium
-                                                  .override(
-                                                    font: GoogleFonts
-                                                        .plusJakartaSans(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontStyle:
-                                                          FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleMedium
-                                                                  .fontStyle,
-                                                    ),
-                                                    color:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .tertiary,
-                                                    letterSpacing: 0.0,
-                                                    fontWeight:
-                                                        FontWeight.bold,
-                                                    fontStyle:
-                                                        FlutterFlowTheme.of(
-                                                                context)
-                                                            .titleMedium
-                                                            .fontStyle,
-                                                    lineHeight: 1.4,
-                                                  ),
-                                            ),
-                                          ].divide(
-                                              const SizedBox(width: 8.0)),
-                                        ),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.start,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                      16.0),
-                                              child: Container(
-                                                width: 100.0,
-                                                height: 100.0,
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          16.0),
-                                                  shape: BoxShape.rectangle,
-                                                ),
-                                                child: CachedNetworkImage(
-                                                  fadeInDuration:
-                                                      const Duration(
-                                                          milliseconds: 0),
-                                                  fadeOutDuration:
-                                                      const Duration(
-                                                          milliseconds: 0),
-                                                  imageUrl:
-                                                      'https://dimg.dreamflow.cloud/v1/image/Sarah%20and%20Alex%20at%20the%20beach%20two%20years%20ago',
-                                                  fit: BoxFit.cover,
-                                                  alignment:
-                                                      const Alignment(
-                                                          0.0, 0.0),
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              flex: 1,
-                                              child: Column(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.start,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment
-                                                        .start,
-                                                children: [
-                                                  Text(
-                                                    '2 Years Ago',
-                                                    style: FlutterFlowTheme
-                                                            .of(context)
-                                                        .labelSmall
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight: FlutterFlowTheme.of(context)
-                                                                .labelSmall
-                                                                .fontWeight,
-                                                            fontStyle: FlutterFlowTheme.of(context)
-                                                                .labelSmall
-                                                                .fontStyle,
-                                                          ),
-                                                          color: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .tertiary,
-                                                          letterSpacing:
-                                                              0.0,
-                                                          fontWeight: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelSmall
-                                                              .fontWeight,
-                                                          fontStyle: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .labelSmall
-                                                              .fontStyle,
-                                                          lineHeight: 1.2,
-                                                        ),
-                                                  ),
-                                                  Text(
-                                                    'Beach Vacation',
-                                                    style: FlutterFlowTheme
-                                                            .of(context)
-                                                        .titleSmall
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .plusJakartaSans(
-                                                            fontWeight: FlutterFlowTheme.of(context)
-                                                                .titleSmall
-                                                                .fontWeight,
-                                                            fontStyle: FlutterFlowTheme.of(context)
-                                                                .titleSmall
-                                                                .fontStyle,
-                                                          ),
-                                                          color: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .primaryText,
-                                                          letterSpacing:
-                                                              0.0,
-                                                          fontWeight: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontWeight,
-                                                          fontStyle: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .titleSmall
-                                                              .fontStyle,
-                                                          lineHeight: 1.4,
-                                                        ),
-                                                  ),
-                                                  Text(
-                                                    'The day we decided to move in together.',
-                                                    maxLines: 2,
-                                                    style: FlutterFlowTheme
-                                                            .of(context)
-                                                        .bodySmall
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .outfit(
-                                                            fontWeight: FlutterFlowTheme.of(context)
-                                                                .bodySmall
-                                                                .fontWeight,
-                                                            fontStyle: FlutterFlowTheme.of(context)
-                                                                .bodySmall
-                                                                .fontStyle,
-                                                          ),
-                                                          color: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .secondaryText,
-                                                          letterSpacing:
-                                                              0.0,
-                                                          fontWeight: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodySmall
-                                                              .fontWeight,
-                                                          fontStyle: FlutterFlowTheme.of(
-                                                                  context)
-                                                              .bodySmall
-                                                              .fontStyle,
-                                                          lineHeight: 1.5,
-                                                        ),
-                                                  ),
-                                                  wrapWithModel(
-                                                    model: _model
-                                                        .buttonModel,
-                                                    updateCallback: () =>
-                                                        safeSetState(() {}),
-                                                    child:
-                                                        const ButtonWidget(
-                                                      iconPresent: false,
-                                                      iconEndPresent: false,
-                                                      content:
-                                                          'Relive Memory',
-                                                      variant: 'ghost',
-                                                      size: 'small',
-                                                      fullWidth: false,
-                                                      loading: false,
-                                                      disabled: false,
-                                                    ),
-                                                  ),
-                                                ].divide(const SizedBox(
-                                                    height: 4.0)),
-                                              ),
-                                            ),
-                                          ].divide(const SizedBox(
-                                              width: 16.0)),
-                                        ),
-                                      ].divide(const SizedBox(
-                                          height: 16.0)),
-                                    ),
-                                  ),
-                                ),
                                 Row(
                                   mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      'Recent Timeline',
-                                      style: FlutterFlowTheme.of(context)
-                                          .titleLarge
-                                          .override(
-                                            font: GoogleFonts
-                                                .plusJakartaSans(
-                                              fontWeight:
-                                                  FlutterFlowTheme.of(
-                                                          context)
-                                                      .titleLarge
-                                                      .fontWeight,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(
-                                                          context)
-                                                      .titleLarge
-                                                      .fontStyle,
-                                            ),
-                                            color: FlutterFlowTheme.of(
-                                                    context)
-                                                .primaryText,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FlutterFlowTheme.of(
-                                                    context)
-                                                .titleLarge
-                                                .fontWeight,
-                                            fontStyle: FlutterFlowTheme.of(
-                                                    context)
-                                                .titleLarge
-                                                .fontStyle,
-                                            lineHeight: 1.4,
-                                          ),
+                                    FlutterFlowIconButton(
+                                      borderRadius: 8.0,
+                                      buttonSize: 40.0,
+                                      fillColor: Colors.transparent,
+                                      icon: Icon(
+                                        Icons.menu_rounded,
+                                        color: FlutterFlowTheme.of(context)
+                                            .primaryText,
+                                        size: 24.0,
+                                      ),
+                                      onPressed: () async {
+                                        scaffoldKey.currentState!.openDrawer();
+                                      },
                                     ),
+                                    const SizedBox(width: 8.0),
                                     Text(
-                                      'View Calendar',
+                                      'Our Scrapbook',
                                       style: FlutterFlowTheme.of(context)
-                                          .labelLarge
+                                          .bodyMedium
                                           .override(
                                             font: GoogleFonts.outfit(
-                                              fontWeight:
-                                                  FlutterFlowTheme.of(
-                                                          context)
-                                                      .labelLarge
-                                                      .fontWeight,
-                                              fontStyle:
-                                                  FlutterFlowTheme.of(
-                                                          context)
-                                                      .labelLarge
-                                                      .fontStyle,
+                                              fontWeight: FontWeight.bold,
                                             ),
-                                            color: FlutterFlowTheme.of(
-                                                    context)
-                                                .primary,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FlutterFlowTheme.of(
-                                                    context)
-                                                .labelLarge
-                                                .fontWeight,
-                                            fontStyle: FlutterFlowTheme.of(
-                                                    context)
-                                                .labelLarge
-                                                .fontStyle,
-                                            lineHeight: 1.3,
+                                            fontSize: 32.0,
                                           ),
                                     ),
                                   ],
                                 ),
-                                if ((functions
-                                            .filteredMemories(
-                                                columnPaddingMemoriesRecordList
-                                                    .toList(),
-                                                FFAppState()
-                                                    .activeMemoryFilter)
-                                            .isEmpty) ==
-                                    false)
-                                  Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.start,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        flex: 1,
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.start,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            // ff_lite_listview_data:${filtered_memories}
-                                            StreamBuilder<
-                                                List<MemoriesRecord>>(
-                                              stream: queryMemoriesRecord(),
-                                              builder: (context, snapshot) {
-                                                // Customize what your widget looks like when it's loading.
-                                                if (!snapshot.hasData) {
-                                                  return const Center(
-                                                    child: SizedBox(
-                                                      width: 50,
-                                                      height: 50,
-                                                      child:
-                                                          CircularProgressIndicator(),
-                                                    ),
-                                                  );
-                                                }
-                                                List<MemoriesRecord>
-                                                    listViewMemoriesRecordList =
-                                                    snapshot.data!;
-
-                                                return Builder(
-                                                  builder: (context) {
-                                                    final item =
-                                                        listViewMemoriesRecordList
-                                                            .toList();
-
-                                                    return ListView.builder(
-                                                      padding:
-                                                          EdgeInsets.zero,
-                                                      primary: false,
-                                                      shrinkWrap: true,
-                                                      scrollDirection:
-                                                          Axis.vertical,
-                                                      itemCount:
-                                                          item.length,
-                                                      itemBuilder: (context,
-                                                          itemIndex) {
-                                                        final itemItem =
-                                                            item[itemIndex];
-                                                        return MemoryPolaroidWidget(
-                                                          key: Key(
-                                                              'Key439_${itemIndex}_of_${item.length}'),
-                                                          imageDesc:
-                                                              itemItem
-                                                                  .title,
-                                                          title: itemItem
-                                                              .title,
-                                                          caption: itemItem
-                                                              .caption,
-                                                          date: itemItem
-                                                              .date,
-                                                        );
-                                                      },
-                                                    );
-                                                  },
-                                                );
-                                              },
-                                            ),
-                                          ].divide(const SizedBox(
-                                              height: 16.0)),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 1,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                  24.0, 0.0, 24.0, 0.0),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.start,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              if (functions
-                                                  .filteredMemories(
-                                                      columnPaddingMemoriesRecordList
-                                                          .toList(),
-                                                      FFAppState()
-                                                          .activeMemoryFilter)
-                                                  .isEmpty)
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.all(
-                                                          24.0),
-                                                  child: Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .start,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Icon(
-                                                        Icons
-                                                            .photo_library_rounded,
-                                                        color: FlutterFlowTheme
-                                                                .of(context)
-                                                            .secondaryText,
-                                                        size: 48.0,
-                                                      ),
-                                                      Text(
-                                                        'No memories found',
-                                                        style: FlutterFlowTheme
-                                                                .of(context)
-                                                            .titleMedium
-                                                            .override(
-                                                              font: GoogleFonts
-                                                                  .plusJakartaSans(
-                                                                fontWeight:
-                                                                    FlutterFlowTheme.of(context)
-                                                                        .titleMedium
-                                                                        .fontWeight,
-                                                                fontStyle:
-                                                                    FlutterFlowTheme.of(context)
-                                                                        .titleMedium
-                                                                        .fontStyle,
-                                                              ),
-                                                              color: FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .secondaryText,
-                                                              letterSpacing:
-                                                                  0.0,
-                                                              fontWeight:
-                                                                  FlutterFlowTheme.of(context)
-                                                                      .titleMedium
-                                                                      .fontWeight,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                              lineHeight:
-                                                                  1.4,
-                                                            ),
-                                                      ),
-                                                      Text(
-                                                        'Capture a new moment together',
-                                                        style: FlutterFlowTheme
-                                                                .of(context)
-                                                            .bodySmall
-                                                            .override(
-                                                              font: GoogleFonts
-                                                                  .outfit(
-                                                                fontWeight:
-                                                                    FlutterFlowTheme.of(context)
-                                                                        .bodySmall
-                                                                        .fontWeight,
-                                                                fontStyle:
-                                                                    FlutterFlowTheme.of(context)
-                                                                        .bodySmall
-                                                                        .fontStyle,
-                                                              ),
-                                                              color: FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .accent3,
-                                                              letterSpacing:
-                                                                  0.0,
-                                                              fontWeight:
-                                                                  FlutterFlowTheme.of(context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                              lineHeight:
-                                                                  1.5,
-                                                            ),
-                                                      ),
-                                                    ].divide(const SizedBox(
-                                                        height: 16.0)),
-                                                  ),
-                                                ),
-                                            ].divide(const SizedBox(
-                                                height: 16.0)),
-                                          ),
-                                        ),
-                                      ),
-                                    ].divide(const SizedBox(width: 16.0)),
-                                  ),
-                              ].divide(const SizedBox(height: 24.0)),
-                            );
-                          },
+                              ],
+                            ),
+                            FlutterFlowIconButton(
+                              borderRadius: 9999.0,
+                              buttonSize: 40.0,
+                              fillColor: FlutterFlowTheme.of(context)
+                                  .secondaryBackground,
+                              icon: const Icon(Icons.add_a_photo_rounded,
+                                  size: 24.0),
+                              onPressed: () => _addMemory(coupleRef, isPremium),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                  SizedBox(
+                    height: 60.0,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                                24.0, 0.0, 24.0, 0.0),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () async {
+                                    _model.category = 'All';
+                                    safeSetState(() {});
+                                  },
+                                  child: wrapWithModel(
+                                    model: _model.albumChipModel1,
+                                    updateCallback: () => safeSetState(() {}),
+                                    child: AlbumChipWidget(
+                                      active: _model.category == 'All',
+                                      label: 'All Memories',
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () async {
+                                    _model.category = 'Vacations';
+                                    safeSetState(() {});
+                                  },
+                                  child: wrapWithModel(
+                                    model: _model.albumChipModel2,
+                                    updateCallback: () => safeSetState(() {}),
+                                    child: AlbumChipWidget(
+                                      active: _model.category == 'Vacations',
+                                      label: 'Vacations',
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () async {
+                                    _model.category = 'Anniversaries';
+                                    safeSetState(() {});
+                                  },
+                                  child: wrapWithModel(
+                                    model: _model.albumChipModel3,
+                                    updateCallback: () => safeSetState(() {}),
+                                    child: AlbumChipWidget(
+                                      active: _model.category == 'Anniversaries',
+                                      label: 'Anniversaries',
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () async {
+                                    _model.category = 'Date Nights';
+                                    safeSetState(() {});
+                                  },
+                                  child: wrapWithModel(
+                                    model: _model.albumChipModel4,
+                                    updateCallback: () => safeSetState(() {}),
+                                    child: AlbumChipWidget(
+                                      active: _model.category == 'Date Nights',
+                                      label: 'Date Nights',
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  splashColor: Colors.transparent,
+                                  focusColor: Colors.transparent,
+                                  hoverColor: Colors.transparent,
+                                  highlightColor: Colors.transparent,
+                                  onTap: () async {
+                                    _model.category = 'Home Life';
+                                    safeSetState(() {});
+                                  },
+                                  child: wrapWithModel(
+                                    model: _model.albumChipModel5,
+                                    updateCallback: () => safeSetState(() {}),
+                                    child: AlbumChipWidget(
+                                      active: _model.category == 'Home Life',
+                                      label: 'Home Life',
+                                    ),
+                                  ),
+                                ),
+                              ].divide(const SizedBox(width: 8.0)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: StreamBuilder<List<MemoriesRecord>>(
+                      stream: coupleRef != null
+                          ? queryMemoriesRecord(
+                              queryBuilder: (q) {
+                                var query =
+                                    q.where('couple_ref', isEqualTo: coupleRef);
+                                if (_model.category != 'All') {
+                                  query = query.where('category',
+                                      isEqualTo: _model.category);
+                                }
+                                return query;
+                              },
+                            )
+                          : Stream.value([]),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                                ConnectionState.waiting &&
+                            !snapshot.hasData) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+                        final rawMemories = snapshot.data ?? [];
+                        final memories = List<MemoriesRecord>.from(rawMemories)
+                          ..sort((a, b) {
+                            final aTime = a.date ?? DateTime(0);
+                            final bTime = b.date ?? DateTime(0);
+                            return bTime.compareTo(aTime);
+                          });
+                        if (memories.isEmpty) {
+                          return Center(
+                            child: Text(
+                              'No memories yet. Add your first one!',
+                              style: FlutterFlowTheme.of(context).bodyMedium,
+                            ),
+                          );
+                        }
+                        return GridView.builder(
+                          padding: const EdgeInsets.all(24.0),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 16,
+                            childAspectRatio: 0.65,
+                          ),
+                          itemCount: memories.length,
+                          itemBuilder: (context, index) {
+                            final memory = memories[index];
+                            return MemoryPolaroidWidget(
+                              imageDesc: memory.imageUrl,
+                              title: memory.title,
+                              caption: memory.caption,
+                              date: memory.date != null
+                                  ? dateTimeFormat('MMM d, yyyy', memory.date!)
+                                  : 'TBD',
+                              onDelete: () async => _deleteMemory(memory),
+                              onTap: () async => _viewFullImage(memory.imageUrl),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+                },
+              );
+          },
         ),
       ),
     );
