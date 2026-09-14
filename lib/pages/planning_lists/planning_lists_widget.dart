@@ -3,7 +3,6 @@ import '/backend/backend.dart';
 import '/components/bottom_nav5/bottom_nav5_widget.dart';
 import '/components/button/button_widget.dart';
 import '/components/list_category/list_category_widget.dart';
-import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/components/note_item/note_item_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -87,9 +86,12 @@ class _PlanningListsWidgetState extends State<PlanningListsWidget> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    listId,
-                    style: FlutterFlowTheme.of(context).headlineSmall,
+                  Expanded(
+                    child: Text(
+                      listId,
+                      style: FlutterFlowTheme.of(context).headlineSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   Row(
                     children: [
@@ -339,14 +341,6 @@ class _PlanningListsWidgetState extends State<PlanningListsWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'PlanningLists',
-        ),
-        bottomNavigationBar: wrapWithModel(
-          model: _model.bottomNavModel,
-          updateCallback: () => safeSetState(() {}),
-          child: const BottomNav5Widget(),
-        ),
         body: SafeArea(
           top: true,
           child: AuthUserStreamWidget(
@@ -401,58 +395,62 @@ class _PlanningListsWidgetState extends State<PlanningListsWidget> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  children: [
-                                    FlutterFlowIconButton(
-                                      borderRadius: 8.0,
-                                      buttonSize: 40.0,
-                                      fillColor: Colors.transparent,
-                                      icon: Icon(
-                                        Icons.menu_rounded,
-                                        color: FlutterFlowTheme.of(context)
-                                            .onPrimaryContainer,
-                                        size: 24.0,
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.max,
+                                    children: [
+                                      FlutterFlowIconButton(
+                                        borderRadius: 8.0,
+                                        buttonSize: 40.0,
+                                        fillColor: Colors.transparent,
+                                        icon: Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: FlutterFlowTheme.of(context)
+                                              .onPrimaryContainer,
+                                          size: 24.0,
+                                        ),
+                                        onPressed: () async {
+                                          context.safePop();
+                                        },
                                       ),
-                                      onPressed: () async {
-                                        scaffoldKey.currentState!.openDrawer();
-                                      },
-                                    ),
-                                    const SizedBox(width: 8.0),
-                                    Text(
-                                      'Planning & Lists',
-                                      style: FlutterFlowTheme.of(context)
-                                          .headlineMedium
-                                          .override(
-                                            font: GoogleFonts.plusJakartaSans(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            color: FlutterFlowTheme.of(context)
-                                                .onPrimaryContainer,
-                                            letterSpacing: 0.0,
-                                            fontWeight: FontWeight.bold,
-                                            lineHeight: 1.3,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  'Building our life together',
-                                  style: FlutterFlowTheme.of(context)
-                                      .bodySmall
-                                      .override(
-                                        font: GoogleFonts.outfit(),
-                                        color: FlutterFlowTheme.of(context)
-                                            .secondaryText,
-                                        letterSpacing: 0.0,
-                                        lineHeight: 1.5,
+                                      const SizedBox(width: 8.0),
+                                      Expanded(
+                                        child: Text(
+                                          'Planning & Lists',
+                                          style: FlutterFlowTheme.of(context)
+                                              .headlineMedium
+                                              .override(
+                                                font: GoogleFonts.plusJakartaSans(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                                color: FlutterFlowTheme.of(context)
+                                                    .onPrimaryContainer,
+                                                letterSpacing: 0.0,
+                                                fontWeight: FontWeight.bold,
+                                                lineHeight: 1.3,
+                                              ),
+                                        ),
                                       ),
-                                ),
-                              ].divide(const SizedBox(height: 4.0)),
+                                    ],
+                                  ),
+                                  Text(
+                                    'Building our life together',
+                                    style: FlutterFlowTheme.of(context)
+                                        .bodySmall
+                                        .override(
+                                          font: GoogleFonts.outfit(),
+                                          color: FlutterFlowTheme.of(context)
+                                              .secondaryText,
+                                          letterSpacing: 0.0,
+                                          lineHeight: 1.5,
+                                        ),
+                                  ),
+                                ].divide(const SizedBox(height: 4.0)),
+                              ),
                             ),
                             FlutterFlowIconButton(
                               borderRadius: 8.0,
@@ -787,20 +785,6 @@ class _PlanningListsWidgetState extends State<PlanningListsWidget> {
                                           ),
                                           InkWell(
                                             onTap: () async {
-                                              if (!isPremium) {
-                                                await showModalBottomSheet(
-                                                  context: context,
-                                                  isScrollControlled: true,
-                                                  backgroundColor:
-                                                      Colors.transparent,
-                                                  builder: (context) =>
-                                                      PremiumPaywallWidget(
-                                                    coupleRef: coupleRef!,
-                                                    isPremium: isPremium,
-                                                  ),
-                                                );
-                                                return;
-                                              }
                                               final controller =
                                                   TextEditingController();
                                               await showDialog(
@@ -1140,7 +1124,7 @@ class _PlanningListsWidgetState extends State<PlanningListsWidget> {
                                                       safeSetState(() {}),
                                                   child: NoteItemWidget(
                                                     title: note.title,
-                                                    author: 'MyLuv',
+                                                    author: 'TrueLuv',
                                                     date: dateTimeFormat(
                                                         'MMM yyyy',
                                                         note.createdAt!),

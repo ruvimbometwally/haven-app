@@ -61,11 +61,9 @@ class _ConversationsWidgetState extends State<ConversationsWidget> {
       isVoiceNote: false,
     ));
 
-    /*
     if (partnerId.isNotEmpty) {
       await luvNotifications.notifyNewMessage(partnerId, content);
     }
-    */
   }
 
   Future<void> _sendMedia(
@@ -123,11 +121,9 @@ class _ConversationsWidgetState extends State<ConversationsWidget> {
         mediaUrl: downloadUrl,
       ));
 
-      /*
       if (partnerId.isNotEmpty) {
         await luvNotifications.notifyNewMessage(partnerId, 'Sent an image');
       }
-      */
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -188,9 +184,6 @@ class _ConversationsWidgetState extends State<ConversationsWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'Conversations',
-        ),
         bottomNavigationBar: wrapWithModel(
           model: _model.bottomNavModel,
           updateCallback: () => safeSetState(() {}),
@@ -292,17 +285,16 @@ class _ConversationsWidgetState extends State<ConversationsWidget> {
                                             buttonSize: 40.0,
                                             fillColor: Colors.transparent,
                                             icon: Icon(
-                                              Icons.menu_rounded,
-                                              color:
-                                                  FlutterFlowTheme.of(context)
-                                                      .primaryText,
+                                              Icons.arrow_back_ios_new_rounded,
+                                              color: FlutterFlowTheme.of(context)
+                                                  .onPrimaryContainer,
                                               size: 24.0,
                                             ),
                                             onPressed: () async {
-                                              scaffoldKey.currentState!
-                                                  .openDrawer();
+                                              context.safePop();
                                             },
                                           ),
+                                          const SizedBox(width: 8.0),
                                           ClipRRect(
                                             borderRadius:
                                                 BorderRadius.circular(9999.0),

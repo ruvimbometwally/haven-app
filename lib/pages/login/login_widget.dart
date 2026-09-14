@@ -122,6 +122,32 @@ class _LoginWidgetState extends State<LoginWidget> {
     }
   }
 
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Please enter your email address to reset password')),
+      );
+      return;
+    }
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Password reset email sent to $email')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
+  }
+
   InputDecoration _decoration({
     required String label,
     required IconData icon,
@@ -268,7 +294,20 @@ class _LoginWidgetState extends State<LoginWidget> {
                     },
                     onFieldSubmitted: (_) => _login(),
                   ),
-                  const SizedBox(height: 32.0),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _resetPassword,
+                      child: Text(
+                        'Forgot password?',
+                        style: theme.bodySmall.copyWith(
+                          color: theme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24.0),
                   SizedBox(
                     height: 56.0,
                     child: ElevatedButton(

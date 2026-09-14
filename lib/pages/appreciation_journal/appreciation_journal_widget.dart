@@ -120,14 +120,6 @@ class _AppreciationJournalWidgetState extends State<AppreciationJournalWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'AppreciationJournal',
-        ),
-        bottomNavigationBar: wrapWithModel(
-          model: _model.bottomNavModel,
-          updateCallback: () => safeSetState(() {}),
-          child: const BottomNavWidget(),
-        ),
         body: AuthUserStreamWidget(
           builder: (context) {
             final coupleRef = currentUserDocument?.coupleRef;
@@ -148,54 +140,57 @@ class _AppreciationJournalWidgetState extends State<AppreciationJournalWidget> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.max,
-                            children: [
-                              FlutterFlowIconButton(
-                                borderRadius: 8.0,
-                                buttonSize: 40.0,
-                                fillColor: Colors.transparent,
-                                icon: Icon(
-                                  Icons.menu_rounded,
-                                  color: FlutterFlowTheme.of(context)
-                                      .primaryText,
-                                  size: 24.0,
+                          Expanded(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.max,
+                              children: [
+                                FlutterFlowIconButton(
+                                  borderRadius: 8.0,
+                                  buttonSize: 40.0,
+                                  fillColor: Colors.transparent,
+                                  icon: Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    color: FlutterFlowTheme.of(context)
+                                        .primaryText,
+                                    size: 24.0,
+                                  ),
+                                  onPressed: () async {
+                                    context.safePop();
+                                  },
                                 ),
-                                onPressed: () async {
-                                  scaffoldKey.currentState!.openDrawer();
-                                },
-                              ),
-                              const SizedBox(width: 8.0),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.center,
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Appreciation & Journal',
-                                    style: FlutterFlowTheme.of(context)
-                                        .headlineSmall
-                                        .override(
-                                          font: GoogleFonts
-                                              .plusJakartaSans(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                          color: FlutterFlowTheme.of(
-                                                  context)
-                                              .primaryText,
-                                          letterSpacing: 0.0,
-                                        ),
+                                const SizedBox(width: 8.0),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Appreciation Journal',
+                                        style: FlutterFlowTheme.of(context)
+                                            .headlineSmall
+                                            .override(
+                                              font: GoogleFonts
+                                                  .plusJakartaSans(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                              color:
+                                                  FlutterFlowTheme.of(context)
+                                                      .primaryText,
+                                              letterSpacing: 0.0,
+                                            ),
+                                      ),
+                                      Text(
+                                        'Small notes of love.',
+                                        style: FlutterFlowTheme.of(context)
+                                            .bodyMedium,
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    'Small notes of love.',
-                                    style: FlutterFlowTheme.of(context)
-                                        .bodyMedium,
-                                  ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

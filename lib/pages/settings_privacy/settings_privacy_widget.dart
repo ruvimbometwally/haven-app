@@ -4,7 +4,6 @@ import '/components/button/button_widget.dart';
 import '/components/settings_group/settings_group_widget.dart';
 import '/components/settings_group2/settings_group2_widget.dart';
 import '/components/settings_group4/settings_group4_widget.dart';
-import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -42,24 +41,6 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
     super.dispose();
   }
 
-  void _validatePremiumFeatures(bool isPremium) {
-    if (!isPremium) {
-      if (FlutterFlowTheme.themeVariant != 'Default' ||
-          FFAppState().isPasscodeEnabled) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (FlutterFlowTheme.themeVariant != 'Default') {
-            setThemeVariantSetting(context, 'Default', mode: ThemeMode.light);
-          }
-          if (FFAppState().isPasscodeEnabled) {
-            FFAppState().update(() {
-              FFAppState().isPasscodeEnabled = false;
-            });
-          }
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -70,9 +51,6 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'SettingsPrivacy',
-        ),
         body: AuthUserStreamWidget(
           builder: (context) {
             final partnerId = currentUserDocument?.partnerId ?? '';
@@ -84,7 +62,6 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                   : const Stream.empty(),
               builder: (context, coupleSnapshot) {
                 final coupleData = coupleSnapshot.data;
-                _validatePremiumFeatures(coupleData?.isPremium ?? false);
 
                 return StreamBuilder<UsersRecord>(
                   stream: partnerId.isNotEmpty
@@ -125,13 +102,14 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                           borderRadius: 8.0,
                                           buttonSize: 40.0,
                                           fillColor: Colors.transparent,
-                                          icon: const Icon(
-                                            Icons.menu_rounded,
+                                          icon: Icon(
+                                            Icons.arrow_back_ios_new_rounded,
+                                            color: FlutterFlowTheme.of(context)
+                                                .primaryText,
                                             size: 24.0,
                                           ),
                                           onPressed: () async {
-                                            scaffoldKey.currentState!
-                                                .openDrawer();
+                                            context.safePop();
                                           },
                                         ),
                                         Expanded(
@@ -141,7 +119,7 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                             mainAxisAlignment:
                                                 MainAxisAlignment.start,
                                             crossAxisAlignment:
-                                                CrossAxisAlignment.center,
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 'Settings',
@@ -212,7 +190,7 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                                 height: 4.0)),
                                           ),
                                         ),
-                                      ].divide(const SizedBox(width: 16.0)),
+                                      ].divide(const SizedBox(width: 8.0)),
                                     ),
                                   ),
                                 ),
@@ -221,178 +199,11 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                       20.0, 0.0, 20.0, 40.0),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.start,
                                     crossAxisAlignment:
                                         CrossAxisAlignment.center,
                                     children: [
-                                      Container(
-                                        decoration: BoxDecoration(
-                                          color: FlutterFlowTheme.of(context)
-                                              .tertiary,
-                                          borderRadius:
-                                              BorderRadius.circular(32.0),
-                                          shape: BoxShape.rectangle,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(24.0),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.start,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              Container(
-                                                width: 48.0,
-                                                height: 48.0,
-                                                decoration: BoxDecoration(
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .background15,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          24.0),
-                                                  shape: BoxShape.rectangle,
-                                                ),
-                                                alignment:
-                                                    const AlignmentDirectional(
-                                                        0.0, 0.0),
-                                                child: Icon(
-                                                  Icons.auto_awesome_rounded,
-                                                  color: FlutterFlowTheme.of(
-                                                          context)
-                                                      .primaryBackground,
-                                                  size: 24.0,
-                                                ),
-                                              ),
-                                              Expanded(
-                                                flex: 1,
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.start,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.center,
-                                                  children: [
-                                                    Text(
-                                                      coupleData?.isPremium ==
-                                                              true
-                                                          ? 'MyLuv Premium'
-                                                          : 'MyLuv Basic',
-                                                      style: FlutterFlowTheme.of(
-                                                              context)
-                                                          .titleMedium
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .plusJakartaSans(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .titleMedium
-                                                                      .fontStyle,
-                                                            ),
-                                                            color:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .primaryBackground,
-                                                            letterSpacing: 0.0,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .titleMedium
-                                                                    .fontStyle,
-                                                            lineHeight: 1.4,
-                                                          ),
-                                                    ),
-                                                    Text(
-                                                      coupleData?.isPremium ==
-                                                              true
-                                                          ? 'Full access unlocked'
-                                                          : 'Upgrade to unlock all features',
-                                                      style: FlutterFlowTheme.of(
-                                                              context)
-                                                          .bodySmall
-                                                          .override(
-                                                            font: GoogleFonts
-                                                                .outfit(
-                                                              fontWeight:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontWeight,
-                                                              fontStyle:
-                                                                  FlutterFlowTheme.of(
-                                                                          context)
-                                                                      .bodySmall
-                                                                      .fontStyle,
-                                                            ),
-                                                            color:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .background80,
-                                                            letterSpacing: 0.0,
-                                                            fontWeight:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontWeight,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodySmall
-                                                                    .fontStyle,
-                                                            lineHeight: 1.5,
-                                                          ),
-                                                    ),
-                                                  ].divide(const SizedBox(
-                                                      height: 4.0)),
-                                                ),
-                                              ),
-                                              InkWell(
-                                                onTap: () async {
-                                                  await showModalBottomSheet(
-                                                    context: context,
-                                                    isScrollControlled: true,
-                                                    backgroundColor:
-                                                        Colors.transparent,
-                                                    builder: (context) =>
-                                                        PremiumPaywallWidget(
-                                                      coupleRef: coupleRef!,
-                                                      isPremium: coupleData
-                                                              ?.isPremium ??
-                                                          false,
-                                                    ),
-                                                  );
-                                                },
-                                                child: Text(
-                                                  'Manage',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .bodySmall
-                                                      .override(
-                                                        font: GoogleFonts
-                                                            .outfit(),
-                                                        color:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .primaryBackground,
-                                                        decoration:
-                                                            TextDecoration
-                                                                .underline,
-                                                      ),
-                                                ),
-                                              ),
-                                            ].divide(const SizedBox(
-                                                width: 16.0)),
-                                          ),
-                                        ),
-                                      ),
                                       wrapWithModel(
                                         model: _model.settingsGroupModel,
                                         updateCallback: () =>
@@ -474,8 +285,7 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                             safeSetState(() {}),
                                         child: SettingsGroup2Widget(
                                           title: 'PRIVACY & SECURITY',
-                                          isPremium:
-                                              coupleData?.isPremium ?? false,
+                                          isPremium: true,
                                           coupleRef: coupleRef,
                                         ),
                                       ),
@@ -485,8 +295,7 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                             safeSetState(() {}),
                                         child: SettingsGroup4Widget(
                                           title: 'ACCOUNT',
-                                          isPremium:
-                                              coupleData?.isPremium ?? false,
+                                          isPremium: true,
                                           coupleRef: coupleRef,
                                         ),
                                       ),

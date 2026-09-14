@@ -99,7 +99,7 @@ class _AboutUsWidgetState extends State<AboutUsWidget> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Welcome to MyLuv',
+                      'Welcome to TrueLuv',
                       style: FlutterFlowTheme.of(context).headlineMedium.override(
                             font: GoogleFonts.plusJakartaSans(),
                             fontWeight: FontWeight.bold,
@@ -107,7 +107,7 @@ class _AboutUsWidgetState extends State<AboutUsWidget> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'MyLuv was created to be a private digital sanctuary—a place where the noise of the outside world fades away, leaving just the two of you.',
+                      'TrueLuv was created to be a private digital sanctuary—a place where the noise of the outside world fades away, leaving just the two of you.',
                       style: FlutterFlowTheme.of(context).bodyLarge.override(
                             font: GoogleFonts.outfit(),
                             color: FlutterFlowTheme.of(context).secondaryText,

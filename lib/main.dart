@@ -1,5 +1,6 @@
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -14,25 +15,93 @@ import 'auth/firebase_auth/notification_manager.dart';
 import 'index.dart';
 
 void main() async {
+  // 1. Ensure minimal initialization first
   WidgetsFlutterBinding.ensureInitialized();
-  GoRouter.optionURLReflectsImperativeAPIs = true;
-  usePathUrlStrategy();
+  
+  if (kIsWeb) {
+    usePathUrlStrategy();
+  }
+  
+  // 2. Add global error handling to prevent silent crashes
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('Global Flutter Error: ${details.exception}');
+  };
 
-  await initFirebase();
+  runApp(const InitializerWidget());
+}
 
-  await FlutterFlowTheme.initialize();
+class InitializerWidget extends StatefulWidget {
+  const InitializerWidget({super.key});
 
-  await subscriptionManager.initialize();
+  @override
+  State<InitializerWidget> createState() => _InitializerWidgetState();
+}
 
-  // await luvNotifications.initialize();
+class _InitializerWidgetState extends State<InitializerWidget> {
+  bool _initialized = false;
+  String? _error;
 
-  final appState = FFAppState(); // Initialize FFAppState
-  await appState.initializePersistedState();
+  @override
+  void initState() {
+    super.initState();
+    _startInitialization();
+  }
 
-  runApp(ChangeNotifierProvider(
-    create: (context) => appState,
-    child: const MyApp(),
-  ));
+  Future<void> _startInitialization() async {
+    try {
+      await initFirebase();
+      await FlutterFlowTheme.initialize();
+      
+      final appState = FFAppState();
+      await appState.initializePersistedState();
+
+      // Blocking initialization removed - app is now free
+
+      // Non-blocking initialization for notifications
+      luvNotifications
+          .initialize()
+          .catchError((e) => debugPrint('Notification Init Error: $e'));
+      
+      if (mounted) {
+        setState(() => _initialized = true);
+      }
+    } catch (e) {
+      debugPrint('Initialization error: $e');
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return MaterialApp(
+        home: Scaffold(
+          body: Center(child: Text('App failed to start: $_error')),
+        ),
+      );
+    }
+
+    if (!_initialized) {
+      return const MaterialApp(
+        home: Scaffold(
+          backgroundColor: Colors.white,
+          body: Center(
+            child: CircularProgressIndicator(
+              color: Color(0xFF4B39EF),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ChangeNotifierProvider(
+      create: (context) => FFAppState(),
+      child: const MyApp(),
+    );
+  }
 }
 
 class MyApp extends StatefulWidget {
@@ -75,7 +144,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     _appStateNotifier = AppStateNotifier.instance;
     _router = createRouter(_appStateNotifier);
-    userStream = myLuvFirebaseUserStream()
+    userStream = trueLuvFirebaseUserStream()
       ..listen((user) {
         _appStateNotifier.update(user);
       });
@@ -118,7 +187,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'MyLuv',
+      title: 'TrueLuv',
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -144,7 +213,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 onSuccess: () => appState.isAppUnlocked = true,
               );
             }
-            return child!;
+            return child ?? const SizedBox();
           },
         );
       },

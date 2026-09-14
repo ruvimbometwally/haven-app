@@ -1,10 +1,9 @@
-import '../../auth/firebase_auth/auth_util.dart';
-import '../../backend/backend.dart';
-import '/components/bottom_nav6/bottom_nav6_widget.dart';
-import '/components/button/button_widget.dart';
-import '/components/goal_progress/goal_progress_widget.dart';
-import '/components/info_tile/info_tile_widget.dart';
+import '/auth/firebase_auth/auth_util.dart';
+import '/backend/backend.dart';
 import '/components/profile_header/profile_header_widget.dart';
+import '/components/info_tile/info_tile_widget.dart';
+import '/components/goal_progress/goal_progress_widget.dart';
+import '/components/bottom_nav/bottom_nav_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -15,6 +14,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'relationship_profile_us_model.dart';
 export 'relationship_profile_us_model.dart';
 
@@ -35,32 +35,24 @@ class _RelationshipProfileUsWidgetState
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
+  @override
+  void initState() {
+    super.initState();
+    _model = createModel(context, () => RelationshipProfileUsModel());
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
   Future<void> _updateCouplePhoto(DocumentReference? coupleRef) async {
     if (coupleRef == null) return;
 
-    final source = await showModalBottomSheet<ImageSource>(
-        context: context,
-        builder: (context) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.photo_library),
-                  title: const Text('Gallery'),
-                  onTap: () => Navigator.pop(context, ImageSource.gallery),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.camera_alt),
-                  title: const Text('Camera'),
-                  onTap: () => Navigator.pop(context, ImageSource.camera),
-                ),
-              ],
-            ));
-
-    if (source == null) return;
-
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(
-      source: source,
+      source: ImageSource.gallery,
       imageQuality: 80,
     );
 
@@ -99,125 +91,49 @@ class _RelationshipProfileUsWidgetState
   }
 
   Future<void> _updatePartnerNickname() async {
-    final nicknameController = TextEditingController(text: currentUserDocument!.partnerNickname);
-    final nickname = await showModalBottomSheet<String>(
+    final nicknameController =
+        TextEditingController(text: currentUserDocument?.partnerNickname ?? '');
+
+    final response = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 24.0,
-          right: 24.0,
-          top: 24.0,
-        ),
-        child: Column(
+      builder: (context) => AlertDialog(
+        title: const Text('Partner Nickname'),
+        content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Partner Nickname',
-              style: FlutterFlowTheme.of(context).headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Set a special nickname for your partner.',
-              style: FlutterFlowTheme.of(context).labelMedium,
-            ),
+            const Text('Set a special nickname for your partner.'),
             const SizedBox(height: 16),
-            TextFormField(
+            TextField(
               controller: nicknameController,
-              autofocus: true,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'Enter nickname...',
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color: FlutterFlowTheme.of(context).alternate,
-                    width: 1.0,
-                  ),
-                  borderRadius: BorderRadius.circular(12.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(
-                    color: FlutterFlowTheme.of(context).primary,
-                    width: 1.0,
-                  ),
-                  borderRadius: BorderRadius.circular(12.0),
-                ),
+                border: OutlineInputBorder(),
               ),
-              style: FlutterFlowTheme.of(context).bodyLarge,
+              autofocus: true,
             ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => Navigator.pop(context),
-                    child: wrapWithModel(
-                      model: _model.buttonModel,
-                      updateCallback: () => safeSetState(() {}),
-                      child: const ButtonWidget(
-                        content: 'Cancel',
-                        variant: 'outline',
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => Navigator.pop(context, nicknameController.text),
-                    child: wrapWithModel(
-                      model: _model.buttonModel,
-                      updateCallback: () => safeSetState(() {}),
-                      child: const ButtonWidget(
-                        content: 'Save',
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
           ],
         ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save')),
+        ],
       ),
     );
 
-    if (nickname != null) {
-      await currentUserReference!.update({
-        'partner_nickname': nickname,
-      });
+    if (response == true) {
+      await currentUserReference!
+          .update({'partner_nickname': nicknameController.text.trim()});
     }
   }
 
   Future<void> _updatePartnerPreferredPhoto() async {
-    final source = await showModalBottomSheet<ImageSource>(
-        context: context,
-        builder: (context) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.photo_library),
-                  title: const Text('Gallery'),
-                  onTap: () => Navigator.pop(context, ImageSource.gallery),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.camera_alt),
-                  title: const Text('Camera'),
-                  onTap: () => Navigator.pop(context, ImageSource.camera),
-                ),
-              ],
-            ));
-
-    if (source == null) return;
-
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(
-      source: source,
+      source: ImageSource.gallery,
       imageQuality: 80,
     );
 
@@ -225,13 +141,13 @@ class _RelationshipProfileUsWidgetState
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Uploading photo...')),
+        const SnackBar(content: Text('Uploading partner photo...')),
       );
     }
 
     try {
       final storageRef = FirebaseStorage.instance.ref().child(
-          'users/$currentUserUid/partner_photo/${DateTime.now().millisecondsSinceEpoch}.jpg');
+          'users/$currentUserUid/partner_photo_${DateTime.now().millisecondsSinceEpoch}.jpg');
 
       final uploadTask = storageRef.putFile(File(pickedFile.path));
       final snapshot = await uploadTask;
@@ -243,7 +159,7 @@ class _RelationshipProfileUsWidgetState
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Partner photo updated successfully!')),
+          const SnackBar(content: Text('Partner photo updated!')),
         );
       }
     } catch (e) {
@@ -256,15 +172,13 @@ class _RelationshipProfileUsWidgetState
   }
 
   Future<void> _showLoveLanguagesPicker() async {
-    final allLanguages = [
+    final languages = [
       'Words of Affirmation',
       'Acts of Service',
       'Receiving Gifts',
       'Quality Time',
-      'Physical Touch',
+      'Physical Touch'
     ];
-
-    final currentSelected = List<String>.from(currentUserDocument!.loveLanguages);
 
     final selected = await showModalBottomSheet<List<String>>(
       context: context,
@@ -273,16 +187,16 @@ class _RelationshipProfileUsWidgetState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
       ),
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-          ),
-          child: SingleChildScrollView(
-            child: Padding(
+      builder: (context) {
+        final current =
+            List<String>.from(currentUserDocument?.loveLanguages ?? []);
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Your Love Languages',
@@ -290,64 +204,46 @@ class _RelationshipProfileUsWidgetState
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Select your primary love languages.',
+                    'Select up to 2 primary languages.',
                     style: FlutterFlowTheme.of(context).labelMedium,
                   ),
                   const SizedBox(height: 16),
-                  ...allLanguages.map((lang) => CheckboxListTile(
-                        title: Text(lang,
+                  ...languages.map((l) => CheckboxListTile(
+                        title: Text(l,
                             style: FlutterFlowTheme.of(context).bodyLarge),
-                        value: currentSelected.contains(lang),
+                        value: current.contains(l),
                         onChanged: (val) {
                           setModalState(() {
                             if (val == true) {
-                              currentSelected.add(lang);
+                              if (current.length < 2) current.add(l);
                             } else {
-                              currentSelected.remove(lang);
+                              current.remove(l);
                             }
                           });
                         },
-                        activeColor: FlutterFlowTheme.of(context).primary,
-                        controlAffinity: ListTileControlAffinity.trailing,
                       )),
                   const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => Navigator.pop(context),
-                          child: wrapWithModel(
-                            model: _model.buttonModel,
-                            updateCallback: () => safeSetState(() {}),
-                            child: const ButtonWidget(
-                              content: 'Cancel',
-                              variant: 'outline',
-                            ),
-                          ),
-                        ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context, current),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: FlutterFlowTheme.of(context).primary,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(25)),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => Navigator.pop(context, currentSelected),
-                          child: wrapWithModel(
-                            model: _model.buttonModel,
-                            updateCallback: () => safeSetState(() {}),
-                            child: const ButtonWidget(
-                              content: 'Save',
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                      child: const Text('Save Selection',
+                          style: TextStyle(color: Colors.white)),
+                    ),
                   ),
                   const SizedBox(height: 16),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
 
     if (selected != null) {
@@ -379,31 +275,24 @@ class _RelationshipProfileUsWidgetState
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
       ),
       builder: (context) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Text(
-                  'Relationship Milestone',
-                  style: FlutterFlowTheme.of(context).headlineSmall,
-                ),
-              ),
-              ...milestones.map((m) => ListTile(
-                    title: Text(m, style: FlutterFlowTheme.of(context).bodyLarge),
-                    trailing: coupleData.relationshipDuration == m
-                        ? Icon(Icons.check_circle,
-                            color: FlutterFlowTheme.of(context).primary)
-                        : null,
-                    onTap: () => Navigator.pop(context, m),
-                  )),
-              const SizedBox(height: 24),
-            ],
-          ),
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Relationship Milestone',
+                style: FlutterFlowTheme.of(context).headlineSmall),
+            const SizedBox(height: 16),
+            ...milestones.map((m) => ListTile(
+                  title: Text(m, style: FlutterFlowTheme.of(context).bodyLarge),
+                  trailing: coupleData.relationshipDuration == m
+                      ? Icon(Icons.check_circle_rounded,
+                          color: FlutterFlowTheme.of(context).primary)
+                      : null,
+                  onTap: () => Navigator.pop(context, m),
+                )),
+            const SizedBox(height: 24),
+          ],
         ),
       ),
     );
@@ -450,20 +339,9 @@ class _RelationshipProfileUsWidgetState
   }
 
   @override
-  void initState() {
-    super.initState();
-    _model = createModel(context, () => RelationshipProfileUsModel());
-  }
-
-  @override
-  void dispose() {
-    _model.dispose();
-
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    context.watch<FFAppState>();
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -472,13 +350,10 @@ class _RelationshipProfileUsWidgetState
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'RelationshipProfileUs',
-        ),
         bottomNavigationBar: wrapWithModel(
           model: _model.bottomNavModel,
           updateCallback: () => safeSetState(() {}),
-          child: const BottomNav6Widget(),
+          child: const BottomNavWidget(),
         ),
         body: SafeArea(
           top: true,
@@ -521,30 +396,34 @@ class _RelationshipProfileUsWidgetState
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  children: [
-                                    FlutterFlowIconButton(
-                                      borderRadius: 8.0,
-                                      buttonSize: 40.0,
-                                      fillColor: Colors.transparent,
-                                      icon: Icon(
-                                        Icons.menu_rounded,
-                                        color: FlutterFlowTheme.of(context)
-                                            .primaryText,
-                                        size: 24.0,
+                                Expanded(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.max,
+                                    children: [
+                                      FlutterFlowIconButton(
+                                        borderRadius: 8.0,
+                                        buttonSize: 40.0,
+                                        fillColor: Colors.transparent,
+                                        icon: Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: FlutterFlowTheme.of(context)
+                                              .primaryText,
+                                          size: 24.0,
+                                        ),
+                                        onPressed: () async {
+                                          context.safePop();
+                                        },
                                       ),
-                                      onPressed: () async {
-                                        scaffoldKey.currentState!.openDrawer();
-                                      },
-                                    ),
-                                    const SizedBox(width: 8.0),
-                                    Text(
-                                      'Our Profile',
-                                      style: FlutterFlowTheme.of(context)
-                                          .headlineSmall,
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8.0),
+                                      Expanded(
+                                        child: Text(
+                                          'Our Profile',
+                                          style: FlutterFlowTheme.of(context)
+                                              .headlineSmall,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 FlutterFlowIconButton(
                                   borderRadius: 8.0,
@@ -557,7 +436,7 @@ class _RelationshipProfileUsWidgetState
                                     size: 24.0,
                                   ),
                                   onPressed: () async {
-                                    context.goNamed(
+                                    context.pushNamed(
                                         SettingsPrivacyWidget.routeName);
                                   },
                                 ),
@@ -577,8 +456,8 @@ class _RelationshipProfileUsWidgetState
                                               isEqualTo: coupleRef),
                                         )
                                       : Stream.value([]),
-                                  builder: (context, snapshot) {
-                                    final allListItems = snapshot.data ?? [];
+                                  builder: (context, listSnapshot) {
+                                    final allListItems = listSnapshot.data ?? [];
                                     final remainingItems = allListItems
                                         .where((e) => !e.isChecked)
                                         .length;

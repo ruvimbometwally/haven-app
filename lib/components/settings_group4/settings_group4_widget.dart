@@ -1,5 +1,4 @@
 import '/components/settings_tile/settings_tile_widget.dart';
-import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
@@ -116,31 +115,14 @@ class _SettingsGroup4WidgetState extends State<SettingsGroup4Widget> {
                       )),
               leading:
                   const Icon(Icons.favorite_rounded, color: Color(0xFFFF8FAB)),
-              trailing: widget.isPremium
-                  ? (FlutterFlowTheme.themeVariant == 'Romantic'
+              trailing: (FlutterFlowTheme.themeVariant == 'Romantic'
                       ? Icon(Icons.check_circle_rounded,
                           color: FlutterFlowTheme.of(context).primary)
-                      : null)
-                  : Icon(Icons.lock_outline_rounded,
-                      color: FlutterFlowTheme.of(context).secondaryText,
-                      size: 20),
+                      : null),
               onTap: () async {
-                if (widget.isPremium) {
-                  setThemeVariantSetting(context, 'Romantic',
-                      mode: ThemeMode.light);
-                  Navigator.pop(context);
-                } else {
-                  Navigator.pop(context);
-                  await showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => PremiumPaywallWidget(
-                      coupleRef: widget.coupleRef!,
-                      isPremium: widget.isPremium,
-                    ),
-                  );
-                }
+                setThemeVariantSetting(context, 'Romantic',
+                    mode: ThemeMode.light);
+                Navigator.pop(context);
               },
             ),
             ListTile(
@@ -151,31 +133,14 @@ class _SettingsGroup4WidgetState extends State<SettingsGroup4Widget> {
                       )),
               leading: const Icon(Icons.auto_awesome_rounded,
                   color: Color(0xFFB79CED)),
-              trailing: widget.isPremium
-                  ? (FlutterFlowTheme.themeVariant == 'Lavender'
+              trailing: (FlutterFlowTheme.themeVariant == 'Lavender'
                       ? Icon(Icons.check_circle_rounded,
                           color: FlutterFlowTheme.of(context).primary)
-                      : null)
-                  : Icon(Icons.lock_outline_rounded,
-                      color: FlutterFlowTheme.of(context).secondaryText,
-                      size: 20),
+                      : null),
               onTap: () async {
-                if (widget.isPremium) {
-                  setThemeVariantSetting(context, 'Lavender',
-                      mode: ThemeMode.light);
-                  Navigator.pop(context);
-                } else {
-                  Navigator.pop(context);
-                  await showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => PremiumPaywallWidget(
-                      coupleRef: widget.coupleRef!,
-                      isPremium: widget.isPremium,
-                    ),
-                  );
-                }
+                setThemeVariantSetting(context, 'Lavender',
+                    mode: ThemeMode.light);
+                Navigator.pop(context);
               },
             ),
             const SizedBox(height: 16),

@@ -60,7 +60,7 @@ class _NavItemWidgetState extends State<NavItemWidget> {
         }
       },
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),
+        padding: const EdgeInsetsDirectional.fromSTEB(2.0, 4.0, 2.0, 4.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -77,7 +77,9 @@ class _NavItemWidgetState extends State<NavItemWidget> {
             ),
             Text(
               widget.label,
-              style: FlutterFlowTheme.of(context).bodyMedium.override(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: FlutterFlowTheme.of(context).labelSmall.override(
                     font: GoogleFonts.outfit(
                       fontWeight:
                           widget.selected ? FontWeight.bold : FontWeight.normal,
@@ -85,8 +87,9 @@ class _NavItemWidgetState extends State<NavItemWidget> {
                     color: widget.selected
                         ? FlutterFlowTheme.of(context).primary
                         : FlutterFlowTheme.of(context).secondaryText,
+                    fontSize: 10.0,
                     letterSpacing: 0.0,
-                    lineHeight: 1.6,
+                    lineHeight: 1.2,
                   ),
             ),
           ].divide(const SizedBox(height: 2.0)),

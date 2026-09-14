@@ -96,7 +96,7 @@ class _PremiumPaywallWidgetState extends State<PremiumPaywallWidget> {
                 ),
                 const SizedBox(height: 24.0),
                 Text(
-                  widget.isPremium ? 'MyLuv Premium' : 'Unlock MyLuv Premium',
+                  widget.isPremium ? 'TrueLuv Premium' : 'Unlock TrueLuv Premium',
                   textAlign: TextAlign.center,
                   style: FlutterFlowTheme.of(context).headlineSmall.override(
                         font: GoogleFonts.plusJakartaSans(),
@@ -223,7 +223,7 @@ class _PremiumPaywallWidgetState extends State<PremiumPaywallWidget> {
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                                content: Text('Welcome to MyLuv Premium!')),
+                                content: const Text('Welcome to TrueLuv Premium!')),
                           );
                         }
                       }

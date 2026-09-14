@@ -131,7 +131,7 @@ class _SideNavWidgetState extends State<SideNavWidget> {
                             ),
                             const SizedBox(height: 12.0),
                             Text(
-                              'MyLuv',
+                              'TrueLuv',
                               style: theme.headlineSmall.override(
                                 font: GoogleFonts.plusJakartaSans(),
                                 color: Colors.white,

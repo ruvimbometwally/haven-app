@@ -1,10 +1,8 @@
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/album_chip/album_chip_widget.dart';
-import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/components/bottom_nav4/bottom_nav4_widget.dart';
 import '/components/memory_polaroid/memory_polaroid_widget.dart';
-import '/components/side_nav/side_nav_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -51,26 +49,6 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
       DocumentReference? coupleRef, bool isPremium) async {
     if (coupleRef == null) return;
 
-    if (!isPremium) {
-      final memoriesSnapshot = await MemoriesRecord.collection
-          .where('couple_ref', isEqualTo: coupleRef)
-          .get();
-      if (memoriesSnapshot.docs.length >= 4) {
-        if (mounted) {
-          await showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (context) => PremiumPaywallWidget(
-              coupleRef: coupleRef,
-              isPremium: isPremium,
-            ),
-          );
-        }
-        return;
-      }
-    }
-
     final source = await showModalBottomSheet<ImageSource>(
         context: context,
         builder: (context) => Column(
@@ -102,9 +80,10 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
 
     final titleController = TextEditingController();
     final captionController = TextEditingController();
+    DateTime selectedDate = DateTime.now();
     String selectedCategory =
         (_model.category == null || _model.category == 'All')
-            ? 'Home Life'
+            ? 'Home/Life'
             : _model.category!;
 
     final response = await showDialog<bool>(
@@ -112,37 +91,73 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
       builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
           title: const Text('Add Memory Details'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: titleController,
-                  autofocus: true,
-                  decoration: const InputDecoration(hintText: 'Title')),
-              TextField(
-                  controller: captionController,
-                  decoration:
-                      const InputDecoration(hintText: 'Caption (Optional)')),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: selectedCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  border: OutlineInputBorder(),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: titleController,
+                    autofocus: true,
+                    decoration: const InputDecoration(hintText: 'Title')),
+                TextField(
+                    controller: captionController,
+                    decoration:
+                        const InputDecoration(hintText: 'Caption (Optional)')),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: () async {
+                    final date = await showDatePicker(
+                      context: context,
+                      initialDate: selectedDate,
+                      firstDate: DateTime(1900),
+                      lastDate: DateTime.now(),
+                    );
+                    if (date != null) {
+                      setModalState(() => selectedDate = date);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Date: ${dateTimeFormat('MMM d, yyyy', selectedDate)}',
+                            style: FlutterFlowTheme.of(context).bodyMedium,
+                          ),
+                        ),
+                        const Icon(Icons.calendar_today, size: 18),
+                      ],
+                    ),
+                  ),
                 ),
-                items: ['Vacations', 'Anniversaries', 'Date Nights', 'Home Life']
-                    .map((cat) => DropdownMenuItem(
-                          value: cat,
-                          child: Text(cat),
-                        ))
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setModalState(() => selectedCategory = val);
-                  }
-                },
-              ),
-            ],
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: selectedCategory,
+                  decoration: const InputDecoration(
+                    labelText: 'Category',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: ['Vacations', 'Anniversaries', 'Dates', 'Home/Life']
+                      .map((cat) => DropdownMenuItem(
+                            value: cat,
+                            child: Text(cat),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setModalState(() => selectedCategory = val);
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -158,36 +173,60 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
 
     if (response != true || titleController.text.trim().isEmpty) return;
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Saving your memory...')),
-      );
-    }
+    // Use a ValueNotifier to update the loading text dynamically
+    final loadingMessage = ValueNotifier<String>('Uploading image...');
+
+    // Show loading overlay
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => ValueListenableBuilder<String>(
+        valueListenable: loadingMessage,
+        builder: (context, message, _) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: Colors.white),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
     try {
       final storageRef = FirebaseStorage.instance.ref().child(
           'couples/${coupleRef.id}/memories/${DateTime.now().millisecondsSinceEpoch}.jpg');
 
       final uploadTask = storageRef.putFile(File(pickedFile.path));
-      final snapshot = await uploadTask;
-      final downloadUrl = await snapshot.ref.getDownloadURL();
+      await uploadTask;
+      
+      loadingMessage.value = 'Saving memory details...';
+      
+      final downloadUrl = await storageRef.getDownloadURL();
 
       await MemoriesRecord.collection.add(createMemoriesRecordData(
         title: titleController.text.trim(),
         caption: captionController.text.trim(),
         imageUrl: downloadUrl,
-        date: DateTime.now(),
+        date: selectedDate,
         coupleRef: coupleRef,
         category: selectedCategory,
       ));
 
       if (mounted) {
+        Navigator.pop(context); // Close loading dialog
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Memory saved successfully!')),
         );
       }
     } catch (e) {
       if (mounted) {
+        Navigator.pop(context); // Close loading dialog
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error saving memory: $e')),
         );
@@ -278,9 +317,6 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'MemoriesScrapbook',
-        ),
         bottomNavigationBar: wrapWithModel(
           model: _model.bottomNavModel,
           updateCallback: () => safeSetState(() {}),
@@ -310,42 +346,46 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  children: [
-                                    FlutterFlowIconButton(
-                                      borderRadius: 8.0,
-                                      buttonSize: 40.0,
-                                      fillColor: Colors.transparent,
-                                      icon: Icon(
-                                        Icons.menu_rounded,
-                                        color: FlutterFlowTheme.of(context)
-                                            .primaryText,
-                                        size: 24.0,
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.max,
+                                    children: [
+                                      FlutterFlowIconButton(
+                                        borderRadius: 8.0,
+                                        buttonSize: 40.0,
+                                        fillColor: Colors.transparent,
+                                        icon: Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: FlutterFlowTheme.of(context)
+                                              .primaryText,
+                                          size: 24.0,
+                                        ),
+                                        onPressed: () async {
+                                          context.safePop();
+                                        },
                                       ),
-                                      onPressed: () async {
-                                        scaffoldKey.currentState!.openDrawer();
-                                      },
-                                    ),
-                                    const SizedBox(width: 8.0),
-                                    Text(
-                                      'Our Scrapbook',
-                                      style: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .override(
-                                            font: GoogleFonts.outfit(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            fontSize: 32.0,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                      const SizedBox(width: 8.0),
+                                      Expanded(
+                                        child: Text(
+                                          'Memories',
+                                          style: FlutterFlowTheme.of(context)
+                                              .bodyMedium
+                                              .override(
+                                                font: GoogleFonts.outfit(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                                fontSize: 32.0,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                             FlutterFlowIconButton(
                               borderRadius: 9999.0,
@@ -354,7 +394,7 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
                                   .secondaryBackground,
                               icon: const Icon(Icons.add_a_photo_rounded,
                                   size: 24.0),
-                              onPressed: () => _addMemory(coupleRef, isPremium),
+                              onPressed: () => _addMemory(coupleRef, true),
                             ),
                           ],
                         ),
@@ -436,15 +476,15 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
                                   hoverColor: Colors.transparent,
                                   highlightColor: Colors.transparent,
                                   onTap: () async {
-                                    _model.category = 'Date Nights';
+                                    _model.category = 'Dates';
                                     safeSetState(() {});
                                   },
                                   child: wrapWithModel(
                                     model: _model.albumChipModel4,
                                     updateCallback: () => safeSetState(() {}),
                                     child: AlbumChipWidget(
-                                      active: _model.category == 'Date Nights',
-                                      label: 'Date Nights',
+                                      active: _model.category == 'Dates',
+                                      label: 'Dates',
                                     ),
                                   ),
                                 ),
@@ -454,15 +494,15 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
                                   hoverColor: Colors.transparent,
                                   highlightColor: Colors.transparent,
                                   onTap: () async {
-                                    _model.category = 'Home Life';
+                                    _model.category = 'Home/Life';
                                     safeSetState(() {});
                                   },
                                   child: wrapWithModel(
                                     model: _model.albumChipModel5,
                                     updateCallback: () => safeSetState(() {}),
                                     child: AlbumChipWidget(
-                                      active: _model.category == 'Home Life',
-                                      label: 'Home Life',
+                                      active: _model.category == 'Home/Life',
+                                      label: 'Home/Life',
                                     ),
                                   ),
                                 ),
@@ -526,8 +566,8 @@ class _MemoriesScrapbookWidgetState extends State<MemoriesScrapbookWidget> {
                               title: memory.title,
                               caption: memory.caption,
                               date: memory.date != null
-                                  ? dateTimeFormat('MMM d, yyyy', memory.date!)
-                                  : 'TBD',
+                                  ? 'When: ${dateTimeFormat('MMM d, yyyy', memory.date!)}'
+                                  : 'When: TBD',
                               onDelete: () async => _deleteMemory(memory),
                               onTap: () async => _viewFullImage(memory.imageUrl),
                             );

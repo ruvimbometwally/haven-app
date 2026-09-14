@@ -13,7 +13,7 @@ String getDailyPrompt(List<String>? primaryGoals, String partnerName,
       'What was the moment you first felt a deep connection with $partnerName?',
       'What is a song that perfectly describes your relationship with $partnerName?'
     ],
-    'Date nights': [
+    'Dates': [
       'If you and $partnerName could go on a dream date tonight with no budget, where would you go?',
       'What is your favorite memory of a date you had with $partnerName early on?',
       'What is a new place in town you’ve been wanting to explore with $partnerName?',
@@ -33,7 +33,7 @@ String getDailyPrompt(List<String>? primaryGoals, String partnerName,
       'What is a "small win" you and $partnerName had in communication recently?',
       'What is your "love language" during a disagreement, and how can $partnerName speak it?',
       'What is one thing you appreciate about how $partnerName handles stress?',
-      'How can you and $partnerName make more time for MyLuv when life gets overwhelming?',
+      'How can you and $partnerName make more time for TrueLuv when life gets overwhelming?',
       'What is a boundary that has made your relationship with $partnerName stronger?',
       'What is one thing you’ve learned about $partnerName from a past misunderstanding?'
     ],

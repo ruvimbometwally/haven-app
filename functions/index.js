@@ -48,6 +48,20 @@ exports.onNotificationTrigger = onDocumentCreated("notifications/{notificationId
                 title: data.title,
                 body: data.body,
             },
+            android: {
+                notification: {
+                    channelId: "high_importance_channel",
+                    priority: "high",
+                },
+            },
+            apns: {
+                payload: {
+                    aps: {
+                        sound: "default",
+                        badge: 1,
+                    },
+                },
+            },
             data: data.data || {},
             token: fcmToken,
         };

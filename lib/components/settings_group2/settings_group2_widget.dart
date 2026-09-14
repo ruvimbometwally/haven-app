@@ -1,5 +1,4 @@
 import '/components/settings_tile/settings_tile_widget.dart';
-import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/pages/app_passcode/app_passcode_widget.dart';
@@ -99,17 +98,6 @@ class _SettingsGroup2WidgetState extends State<SettingsGroup2Widget> {
                       updateCallback: () => safeSetState(() {}),
                       child: SettingsTileWidget(
                         onTap: () async {
-                          if (!widget.isPremium) {
-                            await showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
-                              builder: (context) => PremiumPaywallWidget(
-                                coupleRef: widget.coupleRef!,
-                              ),
-                            );
-                            return;
-                          }
                           if (FFAppState().isPasscodeEnabled) {
                             await Navigator.push(
                               context,

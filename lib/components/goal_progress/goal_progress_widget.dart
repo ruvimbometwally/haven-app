@@ -71,63 +71,55 @@ class _GoalProgressWidgetState extends State<GoalProgressWidget> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    valueOrDefault<String>(
-                      widget.title,
-                      'Vacation Savings',
-                    ),
-                    style: FlutterFlowTheme.of(context).titleSmall.override(
-                          font: GoogleFonts.plusJakartaSans(
-                            fontWeight: FontWeight.bold,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .titleSmall
-                                .fontStyle,
-                          ),
-                          letterSpacing: 0.0,
-                          fontWeight: FontWeight.bold,
-                          fontStyle:
-                              FlutterFlowTheme.of(context).titleSmall.fontStyle,
-                          lineHeight: 1.4,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.stars_rounded,
+                          color: FlutterFlowTheme.of(context).primary,
+                          size: 24.0,
                         ),
+                        const SizedBox(width: 12.0),
+                        Expanded(
+                          child: Text(
+                            valueOrDefault<String>(
+                              widget.title,
+                              'Vacation Savings',
+                            ),
+                            style:
+                                FlutterFlowTheme.of(context).titleSmall.override(
+                                      font: GoogleFonts.plusJakartaSans(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      letterSpacing: 0.0,
+                                      fontWeight: FontWeight.bold,
+                                      lineHeight: 1.4,
+                                    ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    valueOrDefault<String>(
-                      widget.deadline,
-                      'Due in 3 months',
+                  Container(
+                    decoration: BoxDecoration(
+                      color: FlutterFlowTheme.of(context).accent1,
+                      borderRadius: BorderRadius.circular(12.0),
                     ),
-                    style: FlutterFlowTheme.of(context).labelSmall.override(
-                          font: GoogleFonts.outfit(
-                            fontWeight: FlutterFlowTheme.of(context)
-                                .labelSmall
-                                .fontWeight,
-                            fontStyle: FlutterFlowTheme.of(context)
-                                .labelSmall
-                                .fontStyle,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12.0, vertical: 4.0),
+                    child: Text(
+                      'ACTIVE FOCUS',
+                      style: FlutterFlowTheme.of(context).labelSmall.override(
+                            font: GoogleFonts.outfit(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            color: FlutterFlowTheme.of(context).primary,
+                            fontSize: 10.0,
+                            letterSpacing: 1.0,
                           ),
-                          color: FlutterFlowTheme.of(context).secondaryText,
-                          letterSpacing: 0.0,
-                          fontWeight: FlutterFlowTheme.of(context)
-                              .labelSmall
-                              .fontWeight,
-                          fontStyle:
-                              FlutterFlowTheme.of(context).labelSmall.fontStyle,
-                          lineHeight: 1.2,
-                        ),
+                    ),
                   ),
                 ],
-              ),
-              LinearPercentIndicator(
-                percent: valueOrDefault<double>(
-                  widget.progress,
-                  0.75,
-                ),
-                lineHeight: 8.0,
-                animation: true,
-                animateFromLastPercent: true,
-                progressColor: FlutterFlowTheme.of(context).success,
-                backgroundColor: FlutterFlowTheme.of(context).alternate,
-                barRadius: const Radius.circular(4.0),
-                padding: EdgeInsets.zero,
               ),
             ].divide(const SizedBox(height: 16.0)),
           ),

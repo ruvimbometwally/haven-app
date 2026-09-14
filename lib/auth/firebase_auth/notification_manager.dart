@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     as notifications;
@@ -43,6 +44,19 @@ class NotificationManager {
       iOS: iosSettings,
     );
 
+    // Create the high importance channel for Android
+    const androidNotificationChannel = notifications.AndroidNotificationChannel(
+      'high_importance_channel', // id
+      'High Importance Notifications', // title
+      description: 'This channel is used for important notifications.', // description
+      importance: notifications.Importance.max,
+    );
+
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            notifications.AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(androidNotificationChannel);
+
     await _localNotifications.initialize(
       settings: initSettings,
       onDidReceiveNotificationResponse: (details) {
@@ -53,10 +67,20 @@ class NotificationManager {
     // 4. Listen for Token Refreshes
     _fcm.onTokenRefresh.listen(_saveTokenToFirestore);
 
-    // 5. Handle Foreground Messages
+    // 5. Listen for Auth State Changes (to save token after login)
+    FirebaseAuth.instance.authStateChanges().listen((user) async {
+      if (user != null) {
+        final token = await _fcm.getToken();
+        if (token != null) {
+          await _saveTokenToFirestore(token);
+        }
+      }
+    });
+
+    // 6. Handle Foreground Messages
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
-    // 6. Save Initial Token
+    // 7. Save Initial Token
     final token = await _fcm.getToken();
     if (token != null) {
       await _saveTokenToFirestore(token);
@@ -198,7 +222,7 @@ class NotificationManager {
     }
   }
 
-  // Specific helpers for MyLuv
+  // Specific helpers for TrueLuv
   Future<void> notifyNewMessage(String partnerUid, String messageText) async {
     await triggerNotification(
       recipientUid: partnerUid,

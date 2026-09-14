@@ -1,3 +1,4 @@
+import '/flutter_flow/flutter_flow_icon_button.dart';
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
 import '/components/button/button_widget.dart';
@@ -93,6 +94,23 @@ class _RelationshipSetupWidgetState extends State<RelationshipSetupWidget> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FlutterFlowIconButton(
+                    borderRadius: 8.0,
+                    buttonSize: 40.0,
+                    fillColor: Colors.transparent,
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: theme.primaryText,
+                      size: 24.0,
+                    ),
+                    onPressed: () async {
+                      context.safePop();
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16.0),
                 Text(
                   'Set Up Your Space',
                   style: theme.headlineMedium.override(
@@ -174,13 +192,23 @@ class _RelationshipSetupWidgetState extends State<RelationshipSetupWidget> {
                 Wrap(
                   spacing: 8.0,
                   runSpacing: 8.0,
-                  children: ['< 6 mos', '1-3 yrs', '3-5 yrs', '5+ yrs'].map((duration) {
-                    final selected = _model.durationValue == duration;
+                  children: [
+                    'Connected',
+                    'Dating',
+                    'Exclusive',
+                    'Living Together',
+                    'Engaged',
+                    'Married',
+                    'Civil Union',
+                    'Life Partners',
+                  ].map((milestone) {
+                    final selected = _model.durationValue == milestone;
                     return ChoiceChip(
-                      label: Text(duration),
+                      label: Text(milestone),
                       selected: selected,
                       onSelected: (val) {
-                        setState(() => _model.durationValue = val ? duration : null);
+                        setState(
+                            () => _model.durationValue = val ? milestone : null);
                       },
                       selectedColor: theme.primary,
                       labelStyle: TextStyle(
@@ -211,7 +239,7 @@ class _RelationshipSetupWidgetState extends State<RelationshipSetupWidget> {
                   runSpacing: 8.0,
                   children: [
                     'Deeper communication',
-                    'Date nights',
+                    'Dates',
                     'Conflict resolution',
                     'Shared goals'
                   ].map((focus) {

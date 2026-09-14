@@ -246,7 +246,7 @@ class _OnboardingEntryWidgetState extends State<OnboardingEntryWidget> {
                             Opacity(
                               opacity: 0.8,
                               child: Text(
-                                'MyLuv',
+                                'TrueLuv',
                                 style: FlutterFlowTheme.of(context)
                                     .bodyMedium
                                     .override(

@@ -2,7 +2,6 @@ import '/auth/firebase_auth/auth_util.dart';
 import '/auth/firebase_auth/notification_manager.dart';
 import '/backend/backend.dart';
 import '/components/agenda_card/agenda_card_widget.dart';
-import '/components/premium_paywall/premium_paywall_widget.dart';
 import '/components/bottom_nav7/bottom_nav7_widget.dart';
 import '/components/day_cell/day_cell_widget.dart';
 import '/flutter_flow/flutter_flow_icon_button.dart';
@@ -103,19 +102,6 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
                           ))
                       .toList(),
                   onChanged: (val) {
-                    if (val != 'None' && !isPremium) {
-                      Navigator.pop(context, false);
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => PremiumPaywallWidget(
-                          coupleRef: coupleRef,
-                          isPremium: isPremium,
-                        ),
-                      );
-                      return;
-                    }
                     setState(() => repeatMode = val!);
                   },
                 ),
@@ -216,7 +202,6 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
       ));
 
       // 1. Notify Partner
-      /*
       final partnerId = currentUserDocument?.partnerId ?? '';
       if (partnerId.isNotEmpty) {
         await luvNotifications.notifyNewEvent(
@@ -232,7 +217,6 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
         body: isAllDay ? 'Happening today!' : 'Starts in 1 hour',
         scheduledDate: reminderTime,
       );
-      */
     }
   }
 
@@ -396,7 +380,7 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
       if (confirm == true) {
         final eventId = event.reference.id.hashCode;
         await event.reference.delete();
-        // await luvNotifications.cancelReminder(eventId);
+        await luvNotifications.cancelReminder(eventId);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Event deleted')),
@@ -433,7 +417,7 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
     if (action == 'series') {
       final eventId = event.reference.id.hashCode;
       await event.reference.delete();
-      // await luvNotifications.cancelReminder(eventId);
+      await luvNotifications.cancelReminder(eventId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Series deleted')),
@@ -465,9 +449,6 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        drawer: const SideNavWidget(
-          selectedPage: 'SharedCalendar',
-        ),
         bottomNavigationBar: wrapWithModel(
           model: _model.bottomNavModel,
           updateCallback: () => safeSetState(() {}),
@@ -512,13 +493,13 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
                                         buttonSize: 40.0,
                                         fillColor: Colors.transparent,
                                         icon: Icon(
-                                          Icons.menu_rounded,
+                                          Icons.arrow_back_ios_new_rounded,
                                           color: FlutterFlowTheme.of(context)
                                               .onPrimaryContainer,
                                           size: 24.0,
                                         ),
                                         onPressed: () async {
-                                          scaffoldKey.currentState!.openDrawer();
+                                          context.safePop();
                                         },
                                       ),
                                       const SizedBox(width: 8.0),
@@ -596,7 +577,7 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
                                     size: 28.0,
                                   ),
                                   onPressed: () =>
-                                      _addEventDialog(coupleRef, isPremium),
+                                      _addEventDialog(coupleRef, true),
                                 ),
                                 FlutterFlowIconButton(
                                   borderRadius: 8.0,
@@ -654,13 +635,11 @@ class _SharedCalendarWidgetState extends State<SharedCalendarWidget> {
                                     : Stream.value([]),
                                 builder: (context, snapshot) {
                                   final events = snapshot.data ?? [];
-                                  /*
                                   if (snapshot.hasData) {
                                     WidgetsBinding.instance.addPostFrameCallback((_) {
                                       luvNotifications.syncEventReminders(events);
                                     });
                                   }
-                                  */
                                   final combinedForDots =
                                       _getCombinedEvents(events, coupleData);
                                   final calendarDays =

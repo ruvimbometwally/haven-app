@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.mycompany.haven</string>
+	<string>com.shasha.trueluv</string>
 	<key>PROJECT_ID</key>
 	<string>haven-ut6jze</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:501428162267:ios:d1f7b4eaefcca0ac9d46fe</string>
+	<string>1:501428162267:ios:0be84dcd668a234f9d46fe</string>
 </dict>
 </plist>
