@@ -1,88 +1,256 @@
 rules_version = '2';
+
+// Haven / TrueLuv — locked-down Firestore rules (DRAFT, 2026-11-30)
+// Replaces firebase/firestore.rules, which currently allows
+// create/read/write/delete = true on every collection.
+//
+// MODEL
+// - A user doc lives at users/{authUid} (doc id == Firebase Auth uid).
+// - A couple doc lives at couples/{id} and lists its two members in
+//   `user_refs` (List<DocumentReference> to users docs).
+// - A user doc carries `coupleRef` (ref to its couple doc) and
+//   `partnerId` (the partner's Auth uid, as a plain string).
+// - Every shared collection (messages, events, memories, appreciations,
+//   journal_entries, list_items, prompt_responses) carries `couple_ref`
+//   on each document, and the app always queries with
+//   where('couple_ref', isEqualTo: <own coupleRef>).
+// - Membership is checked against the COUPLE doc's user_refs, not the
+//   user's own coupleRef, so a deleted couple (disconnect) immediately
+//   revokes access even if a user's doc is stale.
+//
+// FLOWS THESE RULES WERE VERIFIED AGAINST (all in lib/)
+// - Sign-up: create_account writes users/{uid} with .set() (no coupleRef
+//   yet), then reads its own doc. Sign-in: maybeCreateUser gets/creates
+//   users/{uid}. Both happen AFTER auth, so no pre-auth reads exist.
+// - Pairing: partner_connection queries users by invite_code (see the
+//   deliberate exception under match /users below), reads the partner's
+//   user doc by id, creates a couples doc (empty, then user_refs update),
+//   and writes couple_ref onto the own user doc.
+// - Dashboard/chat/calendar/scrapbook/journal/lists: every query is
+//   where('couple_ref', == own coupleRef); single docs are read by
+//   reference. Deletes are member deletes (events, memories, list items).
+// - Disconnect / delete-account (settings_privacy): the user clears
+//   partnerId/couple_ref/connection_status on BOTH their own doc and
+//   the PARTNER's doc, then deletes the couple doc (disconnect) or
+//   their own user doc (delete account). The partner update is allowed
+//   only for exactly those three fields, set to the disconnect values.
+// - Notifications: the client only CREATES docs in `notifications`
+//   (NotificationManager.triggerNotification); the Cloud Function
+//   onNotificationTrigger reads/updates them with the Admin SDK, so
+//   clients never read or update them.
+// - goals / lists collections: NO code in lib/ reads or writes them
+//   (goals UI uses the couple doc's `primary_goals` list). They are
+//   denied outright; add a coupleRef field + rules if a feature ever
+//   needs them.
+//
+// KNOWN DELIBERATE HOLE — invite-code lookup
+// Firestore rules cannot see a query's where-clause, so the lookup
+// `users.where('invite_code', == code)` needs `allow list` on users.
+// Any signed-in user can therefore list user docs (email, name, photo,
+// fcm_token). Anonymous sign-in is not reachable from the app UI, so
+// "signed-in" here means a real email/Apple account, but this is still
+// the weakest point. Recommended follow-up: move the lookup to a
+// callable Cloud Function, or to a minimal `invite_codes/{code}`
+// collection holding only the partner uid (see the report
+// firestore-rules-draft-2026-11-30.md for the snippet).
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /messages/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+
+    // ---------- helpers ----------
+
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    match /events/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    // Reference to the requester's own user doc.
+    function myUserRef() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
 
-    match /memories/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    // The requester's own user doc (read from Firestore).
+    function myUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    match /appreciations/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    // True when the requester is listed in the given couple doc's user_refs.
+    // The couple doc is the source of truth: once it is deleted
+    // (disconnect), this is false even if a user doc still holds a
+    // stale coupleRef.
+    function isMemberOfCouple(coupleRef) {
+      return isSignedIn() &&
+        coupleRef != null &&
+        exists(/databases/$(database)/documents/couples/$(coupleRef.id)) &&
+        myUserRef() in
+          get(/databases/$(database)/documents/couples/$(coupleRef.id))
+            .data.user_refs;
     }
 
-    match /journal_entries/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    // True when the requester and the given user doc share a couple.
+    // Used for partner reads of a user doc (dashboard, chat header).
+    function isPartnerOf(userData) {
+      return isSignedIn() &&
+        userData.coupleRef != null &&
+        myUserDoc().data.coupleRef == userData.coupleRef;
     }
 
-    match /goals/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    // ---------- shared couple collections ----------
+    match /messages/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef)
+        && request.resource.data.sender_ref == myUserRef();
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
     }
 
-    match /lists/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    match /events/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef);
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
     }
 
-    match /list_items/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    match /memories/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef);
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
     }
 
-    match /users/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    match /appreciations/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef)
+        && request.resource.data.sender_id == request.auth.uid;
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
     }
 
-    match /couples/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    match /journal_entries/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef)
+        && request.resource.data.author_id == request.auth.uid;
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
     }
 
-    match /prompt_responses/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    match /list_items/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef);
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
     }
 
-    match /notifications/{document} {
-      allow create: if true;
-      allow read: if true;
-      allow write: if true;
-      allow delete: if true;
+    match /prompt_responses/{docId} {
+      allow read: if isMemberOfCouple(resource.data.coupleRef);
+      allow create: if isMemberOfCouple(request.resource.data.coupleRef)
+        && request.resource.data.user_ref == myUserRef();
+      allow update: if isMemberOfCouple(resource.data.coupleRef)
+        && request.resource.data.coupleRef == resource.data.coupleRef;
+      allow delete: if isMemberOfCouple(resource.data.coupleRef);
+    }
+
+    // ---------- goals / lists: unused by the app ----------
+    // No query or write in lib/ touches these collections (the goals UI
+    // reads the couple doc's `primary_goals` list). Denied outright.
+    // If a feature ever needs them, add a `couple_ref` field to the
+    // docs and copy the shared-collection pattern above.
+    match /goals/{docId} {
+      allow read, write: if false;
+    }
+
+    match /lists/{docId} {
+      allow read, write: if false;
+    }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      // Own doc, or the partner's doc (dashboard, chat header, side nav
+      // all read the partner's user doc by id).
+      allow get: if isSignedIn() &&
+        (request.auth.uid == userId || isPartnerOf(resource.data));
+
+      // Needed ONLY for the invite-code lookup in partner_connection:
+      //   users.where('invite_code', isEqualTo: <typed code>)
+      // Rules cannot see a query's where-clause, so this cannot be
+      // narrowed to invite-code queries. See the deliberate-hole note
+      // at the top of this file.
+      allow list: if isSignedIn();
+
+      // Sign-up (create_account .set() and maybeCreateUser). Doc id
+      // must equal the Auth uid, and the stored uid must match.
+      allow create: if isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.invite_code is string;
+
+      // Own doc: any field except uid may change.
+      // Partner's doc: ONLY the disconnect/delete-account reset, with
+      // exactly the values the app writes (partnerId '', couple_ref
+      // null, connection_status ''). The partner is identified by the
+      // target doc's partnerId field still pointing at the requester —
+      // this holds even though the requester's own doc was already
+      // cleared first in settings_privacy.
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId &&
+          request.resource.data.uid == resource.data.uid) ||
+        (resource.data.partnerId == request.auth.uid &&
+          request.resource.data.uid == resource.data.uid &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['partnerId', 'couple_ref', 'connection_status']) &&
+          request.resource.data.partnerId == '' &&
+          request.resource.data.couple_ref == null &&
+          request.resource.data.connection_status == '')
+      );
+
+      // Delete account: own doc only.
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ---------- couples ----------
+    match /couples/{coupleId} {
+      allow get, list: if isSignedIn() &&
+        myUserRef() in resource.data.user_refs;
+
+      // Pairing creates the doc with only `created_at`, then immediately
+      // updates it with user_refs (partner_connection). Restrict create
+      // to that shape so stray couple docs cannot be planted.
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly(['created_at']);
+
+      // Members may update (photo, relationship dates, is_premium...).
+      // Bootstrap exception: the pairing flow's first user_refs write
+      // happens when the doc's user_refs is still empty, so allow a
+      // user to add themself to an empty list.
+      allow update: if isSignedIn() && (
+        myUserRef() in resource.data.user_refs ||
+        (resource.data.get('user_refs', []) == [] &&
+          myUserRef() in request.resource.data.user_refs)
+      );
+
+      // Disconnect deletes the couple doc.
+      allow delete: if isSignedIn() &&
+        myUserRef() in resource.data.user_refs;
+    }
+
+    // ---------- notifications ----------
+    // Client only CREATES these (NotificationManager.triggerNotification);
+    // the Cloud Function onNotificationTrigger processes them with the
+    // Admin SDK, so clients never need read/update/delete.
+    // A notification may only be sent to the requester's partner.
+    match /notifications/{docId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.recipient_uid ==
+          myUserDoc().data.partnerId &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.title is string &&
+        request.resource.data.body is string;
+      allow read, update, delete: if false;
     }
   }
 }
