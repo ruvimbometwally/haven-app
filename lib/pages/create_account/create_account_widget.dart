@@ -82,24 +82,36 @@ class _CreateAccountWidgetState extends State<CreateAccountWidget> {
       final random = math.Random();
       final inviteCode = 'OL-${Iterable.generate(6, (_) => chars[random.nextInt(chars.length)]).join()}';
 
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .set({
-        'uid': user.uid,
-        'email': _emailController.text.trim(),
-        'name': _nameController.text.trim(),
-        'display_name': _displayNameController.text.trim(),
-        'phone_number': _phoneController.text.trim(),
-        'created_time': FieldValue.serverTimestamp(),
-        'photo_url': '',
-        'avatar': '',
-        'mood': '',
-        'love_languages': <String>[],
-        'partnerId': '',
-        'invite_code': inviteCode,
-        'connection_status': 'unpaired',
-      });
+      // Write the user doc and its invite_codes lookup doc together
+      // so the new user is findable by code from the moment the
+      // account exists (the join flow resolves codes with a direct
+      // document get — it can no longer query the users collection).
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(
+        FirebaseFirestore.instance.collection('users').doc(user.uid),
+        {
+          'uid': user.uid,
+          'email': _emailController.text.trim(),
+          'name': _nameController.text.trim(),
+          'display_name': _displayNameController.text.trim(),
+          'phone_number': _phoneController.text.trim(),
+          'created_time': FieldValue.serverTimestamp(),
+          'photo_url': '',
+          'avatar': '',
+          'mood': '',
+          'love_languages': <String>[],
+          'partnerId': '',
+          'invite_code': inviteCode,
+          'connection_status': 'unpaired',
+        },
+      );
+      batch.set(
+        FirebaseFirestore.instance
+            .collection('invite_codes')
+            .doc(inviteCode),
+        {'uid': user.uid},
+      );
+      await batch.commit();
 
       if (!mounted) {
         return;

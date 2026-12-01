@@ -386,11 +386,32 @@ class _SettingsPrivacyWidgetState extends State<SettingsPrivacyWidget> {
                                               });
                                             }
 
-                                            // 2. Delete User Document
+                                            // 2. Delete our invite code doc so the
+                                            // code stops resolving. The rules let
+                                            // only the owner delete it, and the
+                                            // join flow treats a dangling code as
+                                            // invalid — this just keeps it tidy.
+                                            final myCode =
+                                                currentUserDocument
+                                                        ?.inviteCode ??
+                                                    '';
+                                            if (myCode.isNotEmpty) {
+                                              try {
+                                                await InviteCodesRecord
+                                                    .collection
+                                                    .doc(myCode)
+                                                    .delete();
+                                              } catch (e) {
+                                                debugPrint(
+                                                    'Delete invite code doc: $e');
+                                              }
+                                            }
+
+                                            // 3. Delete User Document
                                             await currentUserReference!
                                                 .delete();
 
-                                            // 3. Delete Auth Account
+                                            // 4. Delete Auth Account
                                             await authManager
                                                 .deleteUser(context);
 
