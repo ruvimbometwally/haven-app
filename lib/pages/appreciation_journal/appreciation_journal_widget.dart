@@ -1,4 +1,5 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/auth/firebase_auth/notification_manager.dart';
 import '/backend/backend.dart';
 import '/components/appreciation_card/appreciation_card_widget.dart';
 import '/components/bottom_nav/bottom_nav_widget.dart';
@@ -71,6 +72,11 @@ class _AppreciationJournalWidgetState extends State<AppreciationJournalWidget> {
         coupleRef: coupleRef,
         createdAt: getCurrentTimestamp,
       ));
+
+      final partnerId = currentUserDocument?.partnerId ?? '';
+      if (partnerId.isNotEmpty) {
+        await luvNotifications.notifyNewAppreciation(partnerId);
+      }
     }
   }
 
@@ -107,6 +113,12 @@ class _AppreciationJournalWidgetState extends State<AppreciationJournalWidget> {
         coupleRef: coupleRef,
         createdAt: getCurrentTimestamp,
       ));
+
+      final partnerId = currentUserDocument?.partnerId ?? '';
+      if (partnerId.isNotEmpty) {
+        await luvNotifications.notifyNewJournalEntry(
+            partnerId, titleController.text.trim());
+      }
     }
   }
 

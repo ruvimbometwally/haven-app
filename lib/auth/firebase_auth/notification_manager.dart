@@ -235,6 +235,9 @@ class NotificationManager {
         return 'SharedCalendar';
       case 'connection':
         return 'PartnerConnection';
+      case 'appreciation':
+      case 'journal':
+        return 'AppreciationJournal';
       case 'mood':
       case 'prompt':
       default:
@@ -316,6 +319,29 @@ class NotificationManager {
       body:
           '${currentUserDisplayName.split(' ').first} added "$eventTitle" to your calendar',
       data: {'type': 'calendar'},
+    );
+  }
+
+  Future<void> notifyNewAppreciation(String partnerUid) async {
+    await triggerNotification(
+      recipientUid: partnerUid,
+      title:
+          'New Appreciation from ${currentUserDisplayName.split(' ').first}',
+      body: 'See what they appreciate about you',
+      data: {'type': 'appreciation'},
+    );
+  }
+
+  Future<void> notifyNewJournalEntry(
+      String partnerUid, String entryTitle) async {
+    await triggerNotification(
+      recipientUid: partnerUid,
+      title:
+          '${currentUserDisplayName.split(' ').first} added a journal entry',
+      body: entryTitle.isNotEmpty
+          ? '"$entryTitle"'
+          : 'Read their latest reflection',
+      data: {'type': 'journal'},
     );
   }
 }
