@@ -1,4 +1,5 @@
 import '/auth/firebase_auth/auth_util.dart';
+import '/auth/firebase_auth/notification_manager.dart';
 import '/backend/backend.dart';
 import '/components/bottom_nav5/bottom_nav5_widget.dart';
 import '/components/button/button_widget.dart';
@@ -328,6 +329,12 @@ class _PlanningListsWidgetState extends State<PlanningListsWidget> {
         coupleRef: coupleRef,
         createdAt: getCurrentTimestamp,
       ));
+
+      final partnerId = currentUserDocument?.partnerId ?? '';
+      if (partnerId.isNotEmpty) {
+        await luvNotifications.notifyNewJournalEntry(
+            partnerId, titleController.text.trim());
+      }
     }
   }
 
