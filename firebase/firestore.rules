@@ -1,8 +1,8 @@
 rules_version = '2';
 
-// Haven / TrueLuv — locked-down Firestore rules (DRAFT, 2026-11-30)
-// Replaces firebase/firestore.rules, which currently allows
-// create/read/write/delete = true on every collection.
+// Haven / TrueLuv — locked-down Firestore rules
+// Merged 2026-11-30 as PR #1 (secure-firestore-rules); invite-codes
+// fix 2026-11-30 (see the invite_codes section below).
 //
 // MODEL
 // - A user doc lives at users/{authUid} (doc id == Firebase Auth uid).
@@ -22,10 +22,14 @@ rules_version = '2';
 // - Sign-up: create_account writes users/{uid} with .set() (no coupleRef
 //   yet), then reads its own doc. Sign-in: maybeCreateUser gets/creates
 //   users/{uid}. Both happen AFTER auth, so no pre-auth reads exist.
-// - Pairing: partner_connection queries users by invite_code (see the
-//   deliberate exception under match /users below), reads the partner's
-//   user doc by id, creates a couples doc (empty, then user_refs update),
-//   and writes couple_ref onto the own user doc.
+// - Pairing: partner_connection resolves the typed code with a
+//   direct get on invite_codes/{code} (the doc holds only the
+//   partner's uid), sets its own partnerId, then reads the partner's
+//   user doc by id (allowed while its own partnerId points at them —
+//   see isPairingWith), creates a couples doc (empty, then user_refs
+//   update), and writes couple_ref onto the own user doc.
+//   The users collection is NEVER listed by the app, so `allow list`
+//   on users is denied.
 // - Dashboard/chat/calendar/scrapbook/journal/lists: every query is
 //   where('couple_ref', == own coupleRef); single docs are read by
 //   reference. Deletes are member deletes (events, memories, list items).
@@ -43,16 +47,18 @@ rules_version = '2';
 //   denied outright; add a coupleRef field + rules if a feature ever
 //   needs them.
 //
-// KNOWN DELIBERATE HOLE — invite-code lookup
-// Firestore rules cannot see a query's where-clause, so the lookup
-// `users.where('invite_code', == code)` needs `allow list` on users.
-// Any signed-in user can therefore list user docs (email, name, photo,
-// fcm_token). Anonymous sign-in is not reachable from the app UI, so
-// "signed-in" here means a real email/Apple account, but this is still
-// the weakest point. Recommended follow-up: move the lookup to a
-// callable Cloud Function, or to a minimal `invite_codes/{code}`
-// collection holding only the partner uid (see the report
-// firestore-rules-draft-2026-11-30.md for the snippet).
+// INVITE CODES — how pairing avoids a users list
+// The old flow queried `users.where('invite_code', == code)`, and
+// rules cannot see a query's where-clause, so `users` needed
+// `allow list` — anyone signed in could list every user doc (email,
+// name, photo, fcm_token). The lookup now goes through a minimal
+// `invite_codes/{code}` collection (doc id IS the code, doc holds
+// only the owner's uid): the join flow does a direct get on it, then
+// reads the partner's user doc by id. That read is allowed only
+// while the requester's own doc names the target as partner (see
+// isPairingWith) — the code is the capability: a uid is only
+// learnable by being given the code, and uids are not enumerable
+// now that users list is denied.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -92,6 +98,19 @@ service cloud.firestore {
       return isSignedIn() &&
         userData.coupleRef != null &&
         myUserDoc().data.coupleRef == userData.coupleRef;
+    }
+
+    // True while the requester is mid-pairing with the given user:
+    // the requester's own doc names the target as partner. The join
+    // flow sets its own partnerId BEFORE reading the partner's doc,
+    // so this is what lets that read happen before a couple exists.
+    // The capability is the invite code itself: the target's uid is
+    // only learnable by resolving a code the target shared, and uids
+    // are not enumerable (users list is denied). Once either side
+    // disconnects, partnerId is reset and this stops applying.
+    function isPairingWith(targetUid) {
+      return isSignedIn() &&
+        myUserDoc().data.get('partnerId', '') == targetUid;
     }
 
     // ---------- shared couple collections ----------
@@ -170,17 +189,20 @@ service cloud.firestore {
 
     // ---------- users ----------
     match /users/{userId} {
-      // Own doc, or the partner's doc (dashboard, chat header, side nav
-      // all read the partner's user doc by id).
+      // Own doc, the partner's doc (dashboard, chat header, side nav
+      // all read the partner's user doc by id), or the pairing
+      // target's doc while our own partnerId points at them.
       allow get: if isSignedIn() &&
-        (request.auth.uid == userId || isPartnerOf(resource.data));
+        (request.auth.uid == userId ||
+         isPartnerOf(resource.data) ||
+         isPairingWith(userId));
 
-      // Needed ONLY for the invite-code lookup in partner_connection:
-      //   users.where('invite_code', isEqualTo: <typed code>)
-      // Rules cannot see a query's where-clause, so this cannot be
-      // narrowed to invite-code queries. See the deliberate-hole note
-      // at the top of this file.
-      allow list: if isSignedIn();
+      // Denied. The app never lists users: the old invite-code query
+      // moved to a direct get on invite_codes/{code} (see below), and
+      // every other user read is by document id. Listing would expose
+      // every user doc (email, name, photo, fcm_token) to any
+      // signed-in account.
+      allow list: if false;
 
       // Sign-up (create_account .set() and maybeCreateUser). Doc id
       // must equal the Auth uid, and the stored uid must match.
@@ -210,6 +232,31 @@ service cloud.firestore {
 
       // Delete account: own doc only.
       allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ---------- invite_codes ----------
+    // Minimal pairing lookup: doc id IS the invite code
+    // (e.g. OL-A1B2C3), doc holds only the owner's uid. The join flow
+    // resolves a code with a direct get — never a query — which is why
+    // `users` no longer needs `allow list`.
+    match /invite_codes/{code} {
+      // Any signed-in user who was given a code may resolve it; the
+      // doc holds only a uid — no email, no FCM token.
+      allow get: if isSignedIn();
+      // Codes are not enumerable.
+      allow list: if false;
+      // A user may create only a code doc that points at themself,
+      // and the doc may hold nothing but the uid. (If the doc already
+      // exists this is an update, not a create, so a code cannot be
+      // stolen by re-creating it.)
+      allow create: if isSignedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['uid']);
+      // Codes never change: rotate by delete + create.
+      allow update: if false;
+      // Only the owner may delete their own code (account delete flow).
+      allow delete: if isSignedIn() &&
+        resource.data.uid == request.auth.uid;
     }
 
     // ---------- couples ----------

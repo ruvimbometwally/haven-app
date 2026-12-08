@@ -570,16 +570,19 @@ class _PartnerConnectionWidgetState extends State<PartnerConnectionWidget> {
                                               return;
                                             }
 
-                                            // Search for user with this invite code
-                                            final partnerDocs =
-                                                await queryUsersRecordOnce(
-                                              queryBuilder: (q) => q.where(
-                                                  'invite_code',
-                                                  isEqualTo: code),
-                                              limit: 1,
-                                            );
-
-                                            if (partnerDocs.isEmpty) {
+                                            // Resolve the code to a uid via the
+                                            // invite_codes collection (a direct
+                                            // document get — the users collection
+                                            // can no longer be listed, so the old
+                                            // invite_code query is gone).
+                                            // getDocumentOnce throws on a missing
+                                            // doc, so check existence first.
+                                            final codeSnap =
+                                                await InviteCodesRecord
+                                                    .collection
+                                                    .doc(code)
+                                                    .get();
+                                            if (!codeSnap.exists) {
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
@@ -590,12 +593,60 @@ class _PartnerConnectionWidgetState extends State<PartnerConnectionWidget> {
                                               }
                                               return;
                                             }
+                                            final partnerUid =
+                                                InviteCodesRecord
+                                                        .fromSnapshot(codeSnap)
+                                                    .uid;
 
-                                            final partner = partnerDocs.first;
+                                            // Handshake logic: Update only the current user's document.
+                                            // This goes first — the rules only let us read
+                                            // the partner's doc once our own partnerId
+                                            // points at them (pairing handshake).
+                                            await currentUserReference!.update({
+                                              'partnerId': partnerUid,
+                                              'connection_status': 'paired',
+                                            });
+
+                                            // Read the partner's doc by id. If their
+                                            // account was deleted after the code doc was
+                                            // written, this doc is gone — treat the code
+                                            // as invalid and undo our partnerId.
+                                            final partnerSnap =
+                                                await UsersRecord.collection
+                                                    .doc(partnerUid)
+                                                    .get();
+                                            if (!partnerSnap.exists) {
+                                              await currentUserReference!
+                                                  .update({
+                                                'partnerId': '',
+                                                'connection_status':
+                                                    'unpaired',
+                                              });
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  const SnackBar(
+                                                      content: Text(
+                                                          'Invalid partner code. Please check and try again.')),
+                                                );
+                                              }
+                                              return;
+                                            }
+                                            final partner =
+                                                UsersRecord.fromSnapshot(
+                                                    partnerSnap);
 
                                             if (partner.partnerId.isNotEmpty &&
                                                 partner.partnerId !=
                                                     currentUserUid) {
+                                              // Already connected to someone else —
+                                              // undo our partnerId so we stay unpaired.
+                                              await currentUserReference!
+                                                  .update({
+                                                'partnerId': '',
+                                                'connection_status':
+                                                    'unpaired',
+                                              });
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
@@ -606,12 +657,6 @@ class _PartnerConnectionWidgetState extends State<PartnerConnectionWidget> {
                                               }
                                               return;
                                             }
-
-                                            // Handshake logic: Update only the current user's document.
-                                            await currentUserReference!.update({
-                                              'partnerId': partner.uid,
-                                              'connection_status': 'paired',
-                                            });
 
                                             // Notify partner about the connection attempt
                                             await luvNotifications.triggerNotification(

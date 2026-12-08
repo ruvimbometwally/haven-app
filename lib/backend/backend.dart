@@ -17,6 +17,7 @@ import 'schema/list_items_record.dart';
 import 'schema/users_record.dart';
 import 'schema/couples_record.dart';
 import 'schema/prompt_responses_record.dart';
+import 'schema/invite_codes_record.dart';
 
 export 'dart:async' show StreamSubscription;
 export 'package:cloud_firestore/cloud_firestore.dart' hide Order;
@@ -36,6 +37,7 @@ export 'schema/list_items_record.dart';
 export 'schema/users_record.dart';
 export 'schema/couples_record.dart';
 export 'schema/prompt_responses_record.dart';
+export 'schema/invite_codes_record.dart';
 
 /// Functions to query MessagesRecords (as a Stream and as a Future).
 Future<int> queryMessagesRecordCount({
@@ -586,6 +588,10 @@ Future maybeCreateUser(User user) async {
   final userExists = await userRecord.get().then((u) => u.exists);
   if (userExists) {
     currentUserDocument = await UsersRecord.getDocumentOnce(userRecord);
+    // Users who signed up before the invite_codes collection existed
+    // have no code document — backfill it so their partner can still
+    // find them by code.
+    await ensureInviteCodeDocument();
     return;
   }
 
@@ -608,8 +614,62 @@ Future maybeCreateUser(User user) async {
     inviteCode: inviteCode,
   );
 
-  await userRecord.set(userData);
+  // Write the user doc and its invite_codes lookup doc together so a
+  // new user is findable by code from the moment the account exists.
+  final batch = FirebaseFirestore.instance.batch();
+  batch.set(userRecord, userData);
+  batch.set(
+    InviteCodesRecord.collection.doc(inviteCode),
+    createInviteCodesRecordData(uid: user.uid),
+  );
+  await batch.commit();
   currentUserDocument = UsersRecord.getDocumentFromData(userData, userRecord);
+}
+
+/// Makes sure an `invite_codes/{code}` document exists for the current
+/// user, creating it from the invite code on their user doc if it is
+/// missing. This is the migration for users who signed up before the
+/// invite_codes collection existed (and for any sign-up path that
+/// wrote a user doc without one). It runs on every sign-in via
+/// `maybeCreateUser` and is a no-op once the doc exists (one extra
+/// document read per sign-in).
+///
+/// If the user doc has no invite code at all (it predates invite
+/// codes entirely), one is minted first and written back to the user
+/// doc. Best-effort throughout: a failure here never blocks sign-in,
+/// and a lost create race just means the doc already exists.
+Future<void> ensureInviteCodeDocument() async {
+  final uid = currentUserUid;
+  if (uid.isEmpty || currentUserDocument == null) {
+    return;
+  }
+
+  var code = currentUserDocument!.inviteCode;
+  if (code.isEmpty) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    final random = math.Random();
+    code =
+        'OL-${Iterable.generate(6, (_) => chars[random.nextInt(chars.length)]).join()}';
+    try {
+      await currentUserReference!.update({'invite_code': code});
+      currentUserDocument =
+          await UsersRecord.getDocumentOnce(currentUserReference!);
+    } catch (e) {
+      print('ensureInviteCodeDocument: could not mint invite code: $e');
+      return;
+    }
+  }
+
+  final codeRef = InviteCodesRecord.collection.doc(code);
+  try {
+    if (!(await codeRef.get()).exists) {
+      await codeRef.set(createInviteCodesRecordData(uid: uid));
+    }
+  } catch (e) {
+    // A permission error here means the doc already exists (a lost
+    // race with another device) — pairing still works.
+    print('ensureInviteCodeDocument: $e');
+  }
 }
 
 Future updateUserDocument({String? email}) async {
