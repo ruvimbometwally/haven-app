@@ -79,11 +79,9 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
         createdAt: getCurrentTimestamp,
       ));
 
-      /*
       if (partnerId.isNotEmpty) {
         await luvNotifications.notifyPromptAnswer(partnerId, prompt);
       }
-      */
     }
   }
 
@@ -166,11 +164,9 @@ class _HomeDashboardWidgetState extends State<HomeDashboardWidget> {
       final moodString = '${selectedMood['emoji']} ${selectedMood['label']}';
       await currentUserReference!.update({'mood': moodString});
 
-      /*
       if (partnerId.isNotEmpty) {
         await luvNotifications.notifyMoodUpdate(partnerId, moodString);
       }
-      */
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -8,6 +9,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '/auth/firebase_auth/auth_util.dart';
 import '/backend/backend.dart';
+import '/flutter_flow/nav/nav.dart';
 
 class NotificationManager {
   static final NotificationManager _instance = NotificationManager._internal();
@@ -60,7 +62,17 @@ class NotificationManager {
     await _localNotifications.initialize(
       settings: initSettings,
       onDidReceiveNotificationResponse: (details) {
-        // Handle notification tap
+        // Foreground notification tapped: open the related screen.
+        final payload = details.payload;
+        if (payload != null && payload.isNotEmpty) {
+          try {
+            final data =
+                Map<String, dynamic>.from(jsonDecode(payload) as Map);
+            _handleNotificationTap(data);
+          } catch (e) {
+            debugPrint('Could not parse notification payload: $e');
+          }
+        }
       },
     );
 
@@ -80,7 +92,19 @@ class NotificationManager {
     // 6. Handle Foreground Messages
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
-    // 7. Save Initial Token
+    // 7. Handle notification taps while the app is in the background.
+    FirebaseMessaging.onMessageOpenedApp.listen(
+      (message) => _handleNotificationTap(message.data),
+    );
+
+    // 8. Handle a tap that launched the app from a terminated state.
+    FirebaseMessaging.instance.getInitialMessage().then((message) {
+      if (message != null) {
+        _handleNotificationTap(message.data);
+      }
+    });
+
+    // 9. Save Initial Token
     final token = await _fcm.getToken();
     if (token != null) {
       await _saveTokenToFirestore(token);
@@ -105,6 +129,7 @@ class NotificationManager {
         id: notification.hashCode,
         title: notification.title,
         body: notification.body,
+        payload: jsonEncode(message.data),
         notificationDetails: notifications.NotificationDetails(
           android: notifications.AndroidNotificationDetails(
             'high_importance_channel',
@@ -132,6 +157,7 @@ class NotificationManager {
       id: id,
       title: title,
       body: body,
+      payload: jsonEncode({'type': 'calendar'}),
       scheduledDate: tz.TZDateTime.from(scheduledDate, tz.local),
       notificationDetails: const notifications.NotificationDetails(
         android: notifications.AndroidNotificationDetails(
@@ -197,6 +223,39 @@ class NotificationManager {
         }
       }
     }
+  }
+
+  /// Maps a notification `type` to the screen it should open.
+  /// Route names must match the names in `lib/flutter_flow/nav/nav.dart`.
+  String _routeNameForType(String? type) {
+    switch (type) {
+      case 'chat':
+        return 'Conversations';
+      case 'calendar':
+        return 'SharedCalendar';
+      case 'connection':
+        return 'PartnerConnection';
+      case 'mood':
+      case 'prompt':
+      default:
+        return 'HomeDashboard';
+    }
+  }
+
+  /// Opens the screen related to a tapped notification. Retries briefly
+  /// because a tap can arrive before the router is ready (e.g. the app
+  /// was launched from a terminated state by the tap).
+  Future<void> _handleNotificationTap(Map<String, dynamic> data) async {
+    final routeName = _routeNameForType(data['type'] as String?);
+    for (var attempt = 0; attempt < 20; attempt++) {
+      final context = appNavigatorKey.currentContext;
+      if (context != null) {
+        context.goNamed(routeName);
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    debugPrint('Could not navigate to $routeName: router not ready');
   }
 
   /// Sends a request to trigger a notification via a 'notifications' collection.
